@@ -1,15 +1,17 @@
 
-
-
-  
-const API_URL =
-  "https://sophia-ai.jnyvenermacenat.workers.dev/api/chat";
+const API_URL = "https://sophia-ai.jnyvenermacenat.workers.dev/api/chat";
 
 const input = document.getElementById("messageInput");
 const form = document.getElementById("chatForm");
 const messages = document.getElementById("messages");
 const welcome = document.getElementById("welcome");
 const historyBox = document.getElementById("history");
+
+const micBtn = document.getElementById("micBtn");
+const newChatBtn = document.getElementById("newChat");
+const themeBtn = document.getElementById("themeBtn");
+const menuBtn = document.getElementById("menuBtn");
+const closeSidebarBtn = document.getElementById("closeSidebar");
 
 let chats = [];
 
@@ -20,8 +22,8 @@ try {
   chats = [];
 }
 
-let currentChat = null;
-let sending = false;
+let currentChat = chats[0] || null;
+let isWaiting = false;
 
 function save() {
   localStorage.setItem("sophia_chats", JSON.stringify(chats));
@@ -37,6 +39,8 @@ function newChat() {
   chats.unshift(currentChat);
   save();
   render();
+
+  input.focus();
 }
 
 function render() {
@@ -44,12 +48,17 @@ function render() {
 
   chats.forEach(chat => {
     const button = document.createElement("button");
+
     button.textContent = chat.title;
     button.classList.toggle("active", currentChat?.id === chat.id);
 
     button.onclick = () => {
+      if (isWaiting) return;
+
       currentChat = chat;
       render();
+
+      document.getElementById("sidebar")?.classList.remove("open");
     };
 
     historyBox.appendChild(button);
@@ -57,8 +66,8 @@ function render() {
 
   messages.innerHTML = "";
 
-  const hasMessages = currentChat &&
-    currentChat.messages.length > 0;
+  const hasMessages =
+    currentChat && currentChat.messages.length > 0;
 
   welcome.style.display = hasMessages ? "none" : "block";
   messages.classList.toggle("visible", !!hasMessages);
@@ -84,8 +93,12 @@ function render() {
 }
 
 function addMessage(role, content) {
-  const message = { role, content };
-  currentChat.messages.push(message);
+  if (!currentChat) newChat();
+
+  currentChat.messages.push({
+    role,
+    content
+  });
 
   if (role === "user" && currentChat.messages.length === 1) {
     currentChat.title = content.slice(0, 35);
@@ -93,28 +106,25 @@ function addMessage(role, content) {
 
   save();
   render();
-
-  return message;
 }
 
 async function sendMessage(text) {
-  if (sending || !text.trim()) return;
+  if (!text || isWaiting) return;
 
   if (!currentChat) newChat();
 
-  const chat = currentChat;
-
   addMessage("user", text);
 
-  const assistantMessage = addMessage(
-    "assistant",
-    "SOPHIA réfléchit..."
+  input.value = "";
+  input.style.height = "auto";
+
+  isWaiting = true;
+
+  const sendButton = form.querySelector(
+    'button[type="submit"], button:not([type])'
   );
 
-  sending = true;
-
-  const submitButton = form.querySelector('[type="submit"]');
-  if (submitButton) submitButton.disabled = true;
+  if (sendButton) sendButton.disabled = true;
 
   try {
     const response = await fetch(API_URL, {
@@ -123,43 +133,48 @@ async function sendMessage(text) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        messages: chat.messages
-          .filter(m => m !== assistantMessage)
-          .map(m => ({
-            role: m.role,
-            content: m.content
-          }))
+        messages: currentChat.messages
       })
     });
 
-    const data = await response.json();
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("Le serveur a envoyé une réponse invalide.");
+    }
 
     if (!response.ok) {
-      throw new Error(data.error || "Erreur du serveur.");
+      throw new Error(
+        data.error || "Erreur du serveur : " + response.status
+      );
     }
 
     if (!data.success || typeof data.answer !== "string") {
-      throw new Error("Réponse IA invalide.");
+      throw new Error(
+        data.error || "SOPHIA n'a pas reçu de réponse."
+      );
     }
 
-    assistantMessage.content = data.answer;
+    addMessage("assistant", data.answer);
 
   } catch (error) {
-    console.error("SOPHIA:", error);
+    console.error("Erreur SOPHIA :", error);
 
-    assistantMessage.content =
+    addMessage(
+      "assistant",
       "Je rencontre un problème de connexion : " +
-      error.message;
+      error.message +
+      "\nVérifie ta connexion Internet et réessaie."
+    );
+
   } finally {
-    sending = false;
+    isWaiting = false;
 
-    if (submitButton) submitButton.disabled = false;
+    if (sendButton) sendButton.disabled = false;
 
-    save();
-
-    if (currentChat?.id === chat.id) {
-      render();
-    }
+    input.focus();
   }
 }
 
@@ -168,36 +183,41 @@ form.addEventListener("submit", event => {
 
   const text = input.value.trim();
 
-  if (!text || sending) return;
-
-  input.value = "";
-  input.style.height = "auto";
+  if (!text) return;
 
   sendMessage(text);
 });
 
-document.getElementById("newChat").onclick = () => {
-  if (!sending) newChat();
-};
+if (newChatBtn) {
+  newChatBtn.onclick = () => {
+    if (!isWaiting) newChat();
+  };
+}
 
-document.getElementById("themeBtn").onclick = () => {
-  document.body.classList.toggle("light");
+if (themeBtn) {
+  themeBtn.onclick = () => {
+    document.body.classList.toggle("light");
 
-  localStorage.setItem(
-    "sophia_theme",
-    document.body.classList.contains("light")
-      ? "light"
-      : "dark"
-  );
-};
+    localStorage.setItem(
+      "sophia_theme",
+      document.body.classList.contains("light")
+        ? "light"
+        : "dark"
+    );
+  };
+}
 
-document.getElementById("menuBtn").onclick = () => {
-  document.getElementById("sidebar").classList.add("open");
-};
+if (menuBtn) {
+  menuBtn.onclick = () => {
+    document.getElementById("sidebar")?.classList.add("open");
+  };
+}
 
-document.getElementById("closeSidebar").onclick = () => {
-  document.getElementById("sidebar").classList.remove("open");
-};
+if (closeSidebarBtn) {
+  closeSidebarBtn.onclick = () => {
+    document.getElementById("sidebar")?.classList.remove("open");
+  };
+}
 
 document.querySelectorAll("[data-prompt]").forEach(button => {
   button.onclick = () => {
@@ -208,41 +228,50 @@ document.querySelectorAll("[data-prompt]").forEach(button => {
 
 input.addEventListener("input", () => {
   input.style.height = "auto";
+
   input.style.height =
     Math.min(input.scrollHeight, 150) + "px";
 });
 
-document.getElementById("micBtn").onclick = () => {
-  const Recognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+if (micBtn) {
+  micBtn.onclick = () => {
+    const Recognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
 
-  if (!Recognition) {
-    alert("La dictée vocale n'est pas disponible dans ce navigateur.");
-    return;
-  }
+    if (!Recognition) {
+      alert(
+        "La dictée vocale n'est pas disponible dans ce navigateur."
+      );
+      return;
+    }
 
-  const recognition = new Recognition();
+    const recognition = new Recognition();
 
-  recognition.lang = "fr-FR";
+    recognition.lang = "fr-FR";
+    recognition.interimResults = false;
 
-  recognition.onresult = event => {
-    input.value += event.results[0][0].transcript;
+    recognition.onresult = event => {
+      const spokenText =
+        event.results[0][0].transcript;
+
+      input.value =
+        (input.value + " " + spokenText).trim();
+
+      input.focus();
+    };
+
+    recognition.onerror = event => {
+      console.error("Erreur microphone :", event.error);
+      alert("La reconnaissance vocale n'a pas fonctionné.");
+    };
+
+    recognition.start();
   };
-
-  recognition.onerror = () => {
-    alert("La reconnaissance vocale a rencontré un problème.");
-  };
-
-  recognition.start();
-};
+}
 
 if (localStorage.getItem("sophia_theme") === "light") {
   document.body.classList.add("light");
-}
-
-if (chats.length) {
-  currentChat = chats[0];
 }
 
 render();
