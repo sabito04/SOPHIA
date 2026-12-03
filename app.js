@@ -1,13 +1,27 @@
 
 
+
+  
+const API_URL =
+  "https://sophia-ai.jnyvenermacenat.workers.dev/api/chat";
+
 const input = document.getElementById("messageInput");
 const form = document.getElementById("chatForm");
 const messages = document.getElementById("messages");
 const welcome = document.getElementById("welcome");
 const historyBox = document.getElementById("history");
 
-let chats = JSON.parse(localStorage.getItem("sophia_chats") || "[]");
+let chats = [];
+
+try {
+  chats = JSON.parse(localStorage.getItem("sophia_chats") || "[]");
+  if (!Array.isArray(chats)) chats = [];
+} catch {
+  chats = [];
+}
+
 let currentChat = null;
+let sending = false;
 
 function save() {
   localStorage.setItem("sophia_chats", JSON.stringify(chats));
@@ -56,7 +70,8 @@ function render() {
     line.className = "message " + message.role;
 
     const author = document.createElement("strong");
-    author.textContent = message.role === "user" ? "Toi" : "SOPHIA";
+    author.textContent =
+      message.role === "user" ? "Toi" : "SOPHIA";
 
     const content = document.createElement("span");
     content.textContent = message.content;
@@ -69,7 +84,8 @@ function render() {
 }
 
 function addMessage(role, content) {
-  currentChat.messages.push({ role, content });
+  const message = { role, content };
+  currentChat.messages.push(message);
 
   if (role === "user" && currentChat.messages.length === 1) {
     currentChat.title = content.slice(0, 35);
@@ -77,32 +93,101 @@ function addMessage(role, content) {
 
   save();
   render();
+
+  return message;
+}
+
+async function sendMessage(text) {
+  if (sending || !text.trim()) return;
+
+  if (!currentChat) newChat();
+
+  const chat = currentChat;
+
+  addMessage("user", text);
+
+  const assistantMessage = addMessage(
+    "assistant",
+    "SOPHIA réfléchit..."
+  );
+
+  sending = true;
+
+  const submitButton = form.querySelector('[type="submit"]');
+  if (submitButton) submitButton.disabled = true;
+
+  try {
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messages: chat.messages
+          .filter(m => m !== assistantMessage)
+          .map(m => ({
+            role: m.role,
+            content: m.content
+          }))
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Erreur du serveur.");
+    }
+
+    if (!data.success || typeof data.answer !== "string") {
+      throw new Error("Réponse IA invalide.");
+    }
+
+    assistantMessage.content = data.answer;
+
+  } catch (error) {
+    console.error("SOPHIA:", error);
+
+    assistantMessage.content =
+      "Je rencontre un problème de connexion : " +
+      error.message;
+  } finally {
+    sending = false;
+
+    if (submitButton) submitButton.disabled = false;
+
+    save();
+
+    if (currentChat?.id === chat.id) {
+      render();
+    }
+  }
 }
 
 form.addEventListener("submit", event => {
   event.preventDefault();
 
   const text = input.value.trim();
-  if (!text) return;
 
-  if (!currentChat) newChat();
+  if (!text || sending) return;
 
-  addMessage("user", text);
   input.value = "";
+  input.style.height = "auto";
 
-  addMessage(
-    "assistant",
-    "Je suis prête à te répondre. Mon interface est installée, mais mon moteur d'intelligence artificielle doit encore être connecté."
-  );
+  sendMessage(text);
 });
 
-document.getElementById("newChat").onclick = newChat;
+document.getElementById("newChat").onclick = () => {
+  if (!sending) newChat();
+};
 
 document.getElementById("themeBtn").onclick = () => {
   document.body.classList.toggle("light");
+
   localStorage.setItem(
     "sophia_theme",
-    document.body.classList.contains("light") ? "light" : "dark"
+    document.body.classList.contains("light")
+      ? "light"
+      : "dark"
   );
 };
 
@@ -123,12 +208,14 @@ document.querySelectorAll("[data-prompt]").forEach(button => {
 
 input.addEventListener("input", () => {
   input.style.height = "auto";
-  input.style.height = Math.min(input.scrollHeight, 150) + "px";
+  input.style.height =
+    Math.min(input.scrollHeight, 150) + "px";
 });
 
 document.getElementById("micBtn").onclick = () => {
   const Recognition =
-    window.SpeechRecognition || window.webkitSpeechRecognition;
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
 
   if (!Recognition) {
     alert("La dictée vocale n'est pas disponible dans ce navigateur.");
@@ -136,9 +223,15 @@ document.getElementById("micBtn").onclick = () => {
   }
 
   const recognition = new Recognition();
+
   recognition.lang = "fr-FR";
+
   recognition.onresult = event => {
     input.value += event.results[0][0].transcript;
+  };
+
+  recognition.onerror = () => {
+    alert("La reconnaissance vocale a rencontré un problème.");
   };
 
   recognition.start();
