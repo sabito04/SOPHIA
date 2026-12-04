@@ -1,487 +1,205 @@
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
+
+const ALLOWED_ORIGIN = "https://sabito04.github.io";
+
+const SYSTEM_PROMPT = `
+Tu es SOPHIA, une assistante intelligente, utile,
+respectueuse et pédagogique.
+
+Tu communiques en français, anglais ou créole
+selon la langue de la personne.
+
+Tu sais :
+- Répondre aux questions.
+- Expliquer les cours.
+- Aider à programmer.
+- Traduire et corriger.
+- Analyser les images envoyées.
+- Décrire les photos et les documents.
+- Aider à comprendre les images.
+
+Si tu ne connais pas une information, dis-le honnêtement.
+Ne prétends jamais avoir effectué une action non réalisée.
+`;
+
+function json(data, status = 200, headers = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      ...headers
+    }
+  });
 }
 
-:root {
-  --bg: #050812;
-  --sidebar: #080e1c;
-  --panel: #0d1628;
-  --blue: #168cff;
-  --cyan: #54c8ff;
-  --text: #f3f7ff;
-  --muted: #8795ac;
-  --border: rgba(110, 170, 255, .13);
-}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get("Origin");
 
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: Inter, Arial, sans-serif;
-  min-height: 100vh;
-}
+    const cors = {
+      "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin"
+    };
 
-button, textarea {
-  font: inherit;
-}
+    if (request.method === "GET" && url.pathname === "/") {
+      return new Response("SOPHIA AI is online.");
+    }
 
-button {
-  cursor: pointer;
-  color: inherit;
-}
+    if (origin !== ALLOWED_ORIGIN) {
+      return json({ error: "Origine non autorisée." }, 403);
+    }
 
-.app {
-  display: flex;
-  min-height: 100vh;
-}
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: cors });
+    }
 
-/* SIDEBAR */
+    if (request.method !== "POST") {
+      return json({ error: "Méthode non autorisée." }, 405, cors);
+    }
 
-.sidebar {
-  width: 270px;
-  min-width: 270px;
-  background: var(--sidebar);
-  border-right: 1px solid var(--border);
-  padding: 22px 16px;
-  display: flex;
-  flex-direction: column;
-  z-index: 10;
-}
+    if (!env.AI) {
+      return json({ error: "Workers AI non connecté." }, 503, cors);
+    }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 21px;
-  font-weight: 800;
-  letter-spacing: 3px;
-  margin-bottom: 32px;
-}
+    try {
+      const body = await request.json();
 
-.brand-logo {
-  width: 39px;
-  height: 39px;
-  display: grid;
-  place-items: center;
-  border-radius: 13px;
-  background: linear-gradient(135deg, #0875ff, #48d6ff);
-  box-shadow: 0 0 24px #0875ff70;
-  color: white;
-  font-size: 24px;
-}
+      // =================================
+      // 1. CRÉATION D'IMAGES
+      // =================================
 
-.new-chat {
-  width: 100%;
-  padding: 14px;
-  border: 1px solid #168cff70;
-  border-radius: 13px;
-  background: linear-gradient(110deg, #0875ff30, #168cff08);
-  text-align: left;
-  margin-bottom: 24px;
-}
+      if (url.pathname === "/api/images/generate") {
+        const prompt = body.prompt;
 
-.new-chat span {
-  margin-right: 9px;
-  color: var(--cyan);
-  font-size: 20px;
-}
+        if (typeof prompt !== "string" || !prompt.trim()) {
+          return json({ error: "Décris l'image à créer." }, 400, cors);
+        }
 
-.menu {
-  display: grid;
-  gap: 8px;
-}
+        if (prompt.length > 2000) {
+          return json({ error: "Description trop longue." }, 400, cors);
+        }
 
-.menu button,
-.sidebar-bottom button {
-  background: transparent;
-  border: 0;
-  padding: 12px;
-  border-radius: 10px;
-  color: #a9b8cf;
-  text-align: left;
-}
+        const form = new FormData();
+        form.append("prompt", prompt.trim());
+        form.append("width", "1024");
+        form.append("height", "1024");
 
-.menu button:hover,
-.sidebar-bottom button:hover {
-  background: #14213a;
-  color: white;
-}
+        const formResponse = new Response(form);
 
-.history-title {
-  margin: 30px 10px 12px;
-  color: var(--muted);
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 2px;
-}
+        const result = await env.AI.run(IMAGE_MODEL, {
+          multipart: {
+            body: formResponse.body,
+            contentType: formResponse.headers.get("content-type")
+          }
+        });
 
-.history {
-  display: grid;
-  gap: 5px;
-  overflow-y: auto;
-}
+        if (!result?.image) {
+          console.error("Résultat image inattendu:", result);
+          return json({
+            error: "Le modèle n'a pas généré d'image."
+          }, 502, cors);
+        }
 
-.history button {
-  padding: 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #aab8ce;
-  text-align: left;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+        return json({
+          success: true,
+          image: "data:image/png;base64," + result.image
+        }, 200, cors);
+      }
 
-.history button:hover {
-  background: #14213a;
-}
+      // =================================
+      // 2. CHAT ET ANALYSE D'IMAGES
+      // =================================
 
-.sidebar-bottom {
-  margin-top: auto;
-  display: grid;
-  gap: 5px;
-}
+      if (url.pathname === "/api/chat") {
+        if (!Array.isArray(body.messages)) {
+          return json({ error: "Messages invalides." }, 400, cors);
+        }
 
-.profile {
-  border-top: 1px solid var(--border);
-  margin-top: 12px;
-  padding: 17px 5px 0;
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
+        const history = body.messages
+          .filter(m =>
+            m &&
+            ["user", "assistant"].includes(m.role) &&
+            typeof m.content === "string"
+          )
+          .slice(-16)
+          .map(m => ({
+            role: m.role,
+            content: m.content.slice(0, 6000)
+          }));
 
-.avatar {
-  width: 39px;
-  height: 39px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: #143b70;
-  color: #75caff;
-  font-weight: bold;
-}
+        if (!history.some(m => m.role === "user")) {
+          return json({ error: "Écris un message." }, 400, cors);
+        }
 
-.profile strong,
-.profile small {
-  display: block;
-}
+        // Image facultative envoyée en Data URL.
+        if (body.image) {
+          if (typeof body.image !== "string" ||
+              !/^data:image\/(png|jpeg|webp);base64,/i.test(body.image)) {
+            return json({ error: "Format d'image non accepté." }, 400, cors);
+          }
 
-.profile small {
-  color: var(--muted);
-  margin-top: 4px;
-}
+          if (body.image.length > 5 * 1024 * 1024) {
+            return json({ error: "Image trop volumineuse." }, 413, cors);
+          }
 
-.mobile-close,
-.menu-button {
-  display: none;
-}
+          const lastUser = [...history].reverse()
+            .find(m => m.role === "user");
 
-/* MAIN */
+          lastUser.content = [
+            {
+              type: "text",
+              text: lastUser.content || "Analyse cette image."
+            },
+            {
+              type: "image_url",
+              image_url: {
+                url: body.image
+              }
+            }
+          ];
+        }
 
-.main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  background:
-    radial-gradient(ellipse at 50% 42%, #103b7130, transparent 43%),
-    radial-gradient(ellipse at 50% 0%, #0875ff12, transparent 55%),
-    var(--bg);
-}
+        const result = await env.AI.run(MODEL, {
+          messages: [
+            { role: "system", content: SYSTEM_PROMPT },
+            ...history
+          ],
+          chat_template_kwargs: {
+            enable_thinking: false
+          }
+        });
 
-.topbar {
-  height: 72px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 30px;
-}
+        const answer =
+          result?.choices?.[0]?.message?.content ||
+          result?.response ||
+          "";
 
-.top-title {
-  font-weight: 800;
-  letter-spacing: 2px;
-}
+        if (!answer) {
+          console.error("Réponse IA inattendue:", result);
+          return json({
+            error: "Le modèle n'a pas renvoyé de texte."
+          }, 502, cors);
+        }
 
-.top-title span {
-  color: var(--cyan);
-}
+        return json({
+          success: true,
+          answer
+        }, 200, cors);
+      }
 
-.model-button {
-  border: 1px solid var(--border);
-  background: #101b30;
-  border-radius: 10px;
-  padding: 10px 15px;
-  color: #c9dcf6;
-}
+      return json({ error: "Route introuvable." }, 404, cors);
 
-.conversation {
-  flex: 1;
-  width: 100%;
-  max-width: 1000px;
-  margin: auto;
-  padding: 35px 30px 20px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 400px;
-}
+    } catch (error) {
+      console.error("SOPHIA AI error:", error);
 
-.welcome {
-  text-align: center;
-  margin: auto 0;
-}
-
-.orb {
-  width: 170px;
-  height: 170px;
-  margin: 0 auto 32px;
-  border-radius: 50%;
-  position: relative;
-  display: grid;
-  place-items: center;
-  background:
-    radial-gradient(circle, #1b9aff40 0%, #086aff18 45%, transparent 70%);
-  box-shadow:
-    0 0 45px #0875ff50,
-    inset 0 0 35px #0875ff35;
-  border: 1px solid #36aaff50;
-}
-
-.orb::before,
-.orb::after {
-  content: "";
-  position: absolute;
-  inset: -13px;
-  border: 1px solid #36aaff40;
-  border-radius: 50%;
-  animation: orbit 12s linear infinite;
-}
-
-.orb::after {
-  inset: 12px;
-  border-style: dashed;
-  animation-direction: reverse;
-  animation-duration: 20s;
-}
-
-.orb-inner {
-  width: 85px;
-  height: 85px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #a9e8ff, #168cff 45%, #061d50 80%);
-  box-shadow: 0 0 45px #168cff;
-}
-
-@keyframes orbit {
-  to { transform: rotate(360deg); }
-}
-
-.welcome h1 {
-  font-size: clamp(28px, 4vw, 43px);
-  margin-bottom: 12px;
-}
-
-.welcome h1 span {
-  color: var(--cyan);
-  text-shadow: 0 0 25px #168cff80;
-}
-
-.welcome h2 {
-  font-size: clamp(20px, 3vw, 28px);
-  color: #d5e7ff;
-  font-weight: 500;
-}
-
-.welcome p {
-  margin: 15px 0 30px;
-  color: var(--muted);
-}
-
-.suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-
-.suggestions button {
-  background: #0e1b30;
-  border: 1px solid var(--border);
-  padding: 13px 17px;
-  border-radius: 12px;
-  color: #c5ddfa;
-}
-
-.suggestions button:hover {
-  border-color: var(--blue);
-  box-shadow: 0 0 20px #168cff25;
-}
-
-/* MESSAGES */
-
-.messages {
-  display: grid;
-  gap: 22px;
-  width: 100%;
-}
-
-.message {
-  max-width: 85%;
-  padding: 15px 18px;
-  border-radius: 16px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.message.user {
-  justify-self: end;
-  background: #123d70;
-  border: 1px solid #278eff50;
-}
-
-.message.assistant {
-  justify-self: start;
-  background: #0d1728;
-  border: 1px solid var(--border);
-}
-
-/* COMPOSER */
-
-.composer {
-  width: calc(100% - 60px);
-  max-width: 850px;
-  margin: 0 auto 12px;
-  padding: 14px 16px;
-  border: 1px solid #31577c;
-  border-radius: 20px;
-  background: #0c1525;
-  box-shadow: 0 0 35px #0875ff18;
-}
-
-.composer textarea {
-  width: 100%;
-  resize: none;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: white;
-  min-height: 45px;
-  max-height: 160px;
-  padding: 8px;
-  font-size: 15px;
-}
-
-.composer textarea::placeholder {
-  color: #71829c;
-}
-
-.composer-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.composer-tools {
-  display: flex;
-  gap: 8px;
-}
-
-.composer-tools button {
-  border: 0;
-  background: transparent;
-  color: #91a9c8;
-  font-size: 19px;
-  width: 35px;
-  height: 35px;
-  border-radius: 9px;
-}
-
-.composer-tools button:hover {
-  background: #18375c;
-  color: var(--cyan);
-}
-
-.send-button {
-  width: 40px;
-  height: 40px;
-  border: 0;
-  border-radius: 13px;
-  color: white;
-  background: linear-gradient(135deg, #0875ff, #24b9ff);
-  font-size: 23px;
-  box-shadow: 0 0 18px #168cff55;
-}
-
-.footer {
-  text-align: center;
-  color: #66758c;
-  font-size: 11px;
-  padding: 8px 15px 16px;
-}
-
-/* MOBILE */
-
-@media (max-width: 760px) {
-  .sidebar {
-    position: fixed;
-    top: 0;
-    bottom: 0;
-    left: -290px;
-    transition: left .25s ease;
-    box-shadow: 15px 0 45px #0008;
+      return json({
+        error: "Erreur du moteur IA. Réessaie dans un instant."
+      }, 500, cors);
+    }
   }
-
-  .sidebar.open {
-    left: 0;
-  }
-
-  .mobile-close,
-  .menu-button {
-    display: block;
-    background: transparent;
-    border: 0;
-    color: white;
-    font-size: 24px;
-  }
-
-  .mobile-close {
-    margin-left: auto;
-  }
-
-  .topbar {
-    padding: 0 15px;
-    gap: 12px;
-  }
-
-  .top-title {
-    margin-right: auto;
-  }
-
-  .conversation {
-    padding: 25px 16px;
-  }
-
-  .orb {
-    width: 125px;
-    height: 125px;
-  }
-
-  .orb-inner {
-    width: 65px;
-    height: 65px;
-  }
-
-  .composer {
-    width: calc(100% - 24px);
-  }
-
-  .message {
-    max-width: 95%;
-  }
-}
+};
