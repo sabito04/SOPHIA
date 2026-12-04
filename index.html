@@ -3,99 +3,98 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#070b16">
-  <title>SOPHIA — Assistant intelligent</title>
+  <meta name="theme-color" content="#080d19">
+  <title>SOPHIA AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-  <div class="app">
 
-    <aside class="sidebar" id="sidebar">
-      <div class="brand">
-        <div class="brand-logo">S</div>
-        <span>SOPHIA</span>
-        <button id="closeSidebar" class="mobile-close">×</button>
-      </div>
+<div class="app">
 
-      <button class="new-chat" id="newChat">
-        <span>＋</span> Nouveau chat
-      </button>
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-logo">S</div>
+      <h2>SOPHIA</h2>
+      <button id="closeSidebar" type="button">×</button>
+    </div>
 
-      <nav class="menu">
-        <button id="searchChats">⌕ Rechercher des chats</button>
-        <button id="libraryButton">▧ Bibliothèque</button>
-        <button id="discoverButton">✧ Découvrir les outils</button>
-      </nav>
+    <button id="newChat" type="button">＋ Nouvelle conversation</button>
 
-      <div class="history-title">Récents</div>
-      <div id="history" class="history"></div>
+    <input
+      id="searchChats"
+      type="search"
+      placeholder="Rechercher une conversation..."
+    >
 
-      <div class="sidebar-bottom">
-        <button id="settingsButton">⚙ Paramètres</button>
-        <button id="helpButton">? Aide</button>
-        <div class="profile">
-          <div class="avatar">S</div>
-          <div>
-            <strong>SOPHIA</strong>
-            <small>Assistant personnel</small>
-          </div>
-        </div>
-      </div>
-    </aside>
+    <div class="menu">
+      <button id="libraryButton" type="button">▣ Bibliothèque</button>
+      <button id="discoverButton" type="button">✦ Découvrir</button>
+    </div>
 
-    <main class="main">
-      <header class="topbar">
-        <button id="menuButton" class="menu-button">☰</button>
-        <span class="top-title">SOPHIA <span>AI</span></span>
-        <button id="modelButton" class="model-button">Modèle IA ▾</button>
-      </header>
+    <h4>Historique</h4>
+    <div id="history"></div>
 
-      <section class="conversation" id="conversation">
-        <div class="welcome" id="welcome">
-          <div class="orb">
-            <div class="orb-inner"></div>
-          </div>
+    <div class="sidebar-bottom">
+      <button id="settingsButton" type="button">⚙ Paramètres</button>
+      <button id="helpButton" type="button">? Aide</button>
+    </div>
+  </aside>
 
-          <h1>Bonjour, <span>Yvener</span></h1>
-          <h2>Que puis-je faire pour vous ?</h2>
-          <p>Discutez, créez et explorez avec votre assistant intelligent.</p>
+  <main class="main">
 
-          <div class="suggestions">
-            <button data-prompt="Explique-moi un sujet simplement.">✧ Apprendre</button>
-            <button data-prompt="Aide-moi à écrire un texte.">✎ Écrire</button>
-            <button data-prompt="Aide-moi à programmer.">⌘ Programmer</button>
-            <button data-prompt="Donne-moi une idée créative.">◇ Créer</button>
-          </div>
+    <header class="topbar">
+      <button id="menuButton" type="button">☰</button>
+      <button id="modelButton" type="button">SOPHIA AI ▾</button>
+      <div class="status">● En ligne</div>
+    </header>
+
+    <section class="conversation" id="conversation">
+
+      <div class="welcome" id="welcome">
+        <div class="orb">
+          <div class="orb-inner">S</div>
         </div>
 
-        <div id="messages" class="messages"></div>
-      </section>
+        <h1>Comment puis-je t'aider ?</h1>
+        <p>Pose une question ou commence une conversation avec SOPHIA.</p>
+      </div>
 
-      <form id="chatForm" class="composer">
+      <div id="messages"></div>
+
+    </section>
+
+    <footer class="composer-area">
+
+      <form id="chatForm">
+
+        <div class="tools">
+          <button type="button" id="attachButton" title="Ajouter une image">📎</button>
+          <button type="button" id="imageButton" title="Créer une image">🎨</button>
+          <button type="button" id="webButton" title="Recherche web">🌐</button>
+          <button type="button" id="voiceButton" title="Microphone">🎙️</button>
+        </div>
+
         <textarea
           id="messageInput"
-          placeholder="Écrivez votre message à SOPHIA..."
           rows="1"
-          required
+          placeholder="Écris ton message à SOPHIA..."
         ></textarea>
 
-        <div class="composer-bottom">
-          <div class="composer-tools">
-            <button type="button" id="attachButton" title="Joindre">＋</button>
-            <button type="button" id="imageButton" title="Créer une image">▧</button>
-            <button type="button" id="webButton" title="Recherche web">◎</button>
-            <button type="button" id="voiceButton" title="Voix">🎙</button>
-          </div>
-          <button type="submit" id="sendButton" class="send-button">↑</button>
-        </div>
+        <button type="submit" id="sendButton" title="Envoyer">➤</button>
+
       </form>
 
-      <footer class="footer">
-        SOPHIA peut faire des erreurs. Vérifiez les informations importantes.
-      </footer>
-    </main>
-  </div>
+      <p class="disclaimer">
+        SOPHIA peut parfois se tromper. Vérifie les informations importantes.
+      </p>
 
-  <script src="app.js"></script>
+    </footer>
+
+  </main>
+</div>
+
+<script src="app.js"></script>
+
 </body>
 </html>
