@@ -1,90 +1,101 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#10111a">
-  <title>SOPHIA AI</title>
+  <meta name="theme-color" content="#070b16">
+  <title>SOPHIA — Assistant intelligent</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <div class="app">
 
-<div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo">S</div>
+        <span>SOPHIA</span>
+        <button id="closeSidebar" class="mobile-close">×</button>
+      </div>
 
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <div class="logo">S</div>
-      <span>SOPHIA</span>
-      <button id="closeSidebar" class="mobile-close">×</button>
-    </div>
+      <button class="new-chat" id="newChat">
+        <span>＋</span> Nouveau chat
+      </button>
 
-    <button id="newChat" class="new-chat">
-      <span>＋</span> Nouveau chat
-    </button>
+      <nav class="menu">
+        <button id="searchChats">⌕ Rechercher des chats</button>
+        <button id="libraryButton">▧ Bibliothèque</button>
+        <button id="discoverButton">✧ Découvrir les outils</button>
+      </nav>
 
-    <p class="history-title">HISTORIQUE</p>
-    <div id="history" class="history"></div>
+      <div class="history-title">Récents</div>
+      <div id="history" class="history"></div>
 
-    <div class="sidebar-bottom">
-      <button id="themeBtn">◐ Changer le thème</button>
-      <div class="profile">
-        <div class="avatar">S</div>
-        <div>
-          <strong>SOPHIA AI</strong>
-          <small>Assistante intelligente</small>
+      <div class="sidebar-bottom">
+        <button id="settingsButton">⚙ Paramètres</button>
+        <button id="helpButton">? Aide</button>
+        <div class="profile">
+          <div class="avatar">S</div>
+          <div>
+            <strong>SOPHIA</strong>
+            <small>Assistant personnel</small>
+          </div>
         </div>
       </div>
-    </div>
-  </aside>
+    </aside>
 
-  <main class="main">
-    <header class="topbar">
-      <button id="menuBtn" class="menu-btn">☰</button>
-      <strong>SOPHIA AI</strong>
-      <span class="status">● Prête à discuter</span>
-    </header>
+    <main class="main">
+      <header class="topbar">
+        <button id="menuButton" class="menu-button">☰</button>
+        <span class="top-title">SOPHIA <span>AI</span></span>
+        <button id="modelButton" class="model-button">Modèle IA ▾</button>
+      </header>
 
-    <section id="welcome" class="welcome">
-      <div class="welcome-logo">S</div>
-      <h1>Bonjour, je suis SOPHIA.</h1>
-      <p>Comment puis-je t'aider aujourd'hui ?</p>
+      <section class="conversation" id="conversation">
+        <div class="welcome" id="welcome">
+          <div class="orb">
+            <div class="orb-inner"></div>
+          </div>
 
-      <div class="suggestions">
-        <button data-prompt="Explique-moi un sujet scientifique.">
-          📚 Apprendre quelque chose
-        </button>
-        <button data-prompt="Aide-moi à écrire un programme informatique.">
-          💻 Programmer
-        </button>
-        <button data-prompt="Aide-moi à apprendre l'anglais.">
-          🌍 Apprendre l'anglais
-        </button>
-        <button data-prompt="Aide-moi à trouver des idées créatives.">
-          💡 Trouver des idées
-        </button>
-      </div>
-    </section>
+          <h1>Bonjour, <span>Yvener</span></h1>
+          <h2>Que puis-je faire pour vous ?</h2>
+          <p>Discutez, créez et explorez avec votre assistant intelligent.</p>
 
-    <section id="messages" class="messages"></section>
+          <div class="suggestions">
+            <button data-prompt="Explique-moi un sujet simplement.">✧ Apprendre</button>
+            <button data-prompt="Aide-moi à écrire un texte.">✎ Écrire</button>
+            <button data-prompt="Aide-moi à programmer.">⌘ Programmer</button>
+            <button data-prompt="Donne-moi une idée créative.">◇ Créer</button>
+          </div>
+        </div>
 
-    <div class="composer-area">
+        <div id="messages" class="messages"></div>
+      </section>
+
       <form id="chatForm" class="composer">
-        <textarea id="messageInput"
-          placeholder="Écris ton message à SOPHIA..."
-          rows="1"></textarea>
+        <textarea
+          id="messageInput"
+          placeholder="Écrivez votre message à SOPHIA..."
+          rows="1"
+          required
+        ></textarea>
 
-        <button type="button" id="micBtn" title="Dictée vocale">🎙</button>
-        <button type="submit" id="sendBtn" title="Envoyer">↑</button>
+        <div class="composer-bottom">
+          <div class="composer-tools">
+            <button type="button" id="attachButton" title="Joindre">＋</button>
+            <button type="button" id="imageButton" title="Créer une image">▧</button>
+            <button type="button" id="webButton" title="Recherche web">◎</button>
+            <button type="button" id="voiceButton" title="Voix">🎙</button>
+          </div>
+          <button type="submit" id="sendButton" class="send-button">↑</button>
+        </div>
       </form>
-      <p class="disclaimer">
-        SOPHIA peut faire des erreurs. Vérifie les informations importantes.
-      </p>
-    </div>
-  </main>
 
-</div>
+      <footer class="footer">
+        SOPHIA peut faire des erreurs. Vérifiez les informations importantes.
+      </footer>
+    </main>
+  </div>
 
-<script src="app.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
