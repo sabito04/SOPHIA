@@ -1,22 +1,20 @@
-/* =========================================
-   SOPHIA AI — APPLICATION COMPLETE
-   Chat • Microphone • Voix • Images • Historique
-========================================= */
+/* ==========================================
+   SOPHIA AI — VERSION VOCALE
+   Chat • Micro • Voix • Historique • Images
+========================================== */
 
-const API_URL =
-  "https://sophia-ai.jnyvenermacenat.workers.dev";
+const API_URL = "https://sophia-ai.jnyvenermacenat.workers.dev";
+const STORAGE_KEY = "sophia_chats";
 
-const HISTORY_KEY = "sophia_chats";
-
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 const form = $("chatForm");
 const input = $("messageInput");
 const messages = $("messages");
 const sendButton = $("sendButton");
 const voiceButton = $("voiceButton");
-const imageButton = $("imageButton");
 const attachButton = $("attachButton");
+const imageButton = $("imageButton");
 const newChatButton = $("newChat");
 const historyElement = $("history");
 
@@ -25,16 +23,19 @@ let currentChatId = null;
 let selectedImage = null;
 let busy = false;
 
+/* HISTORIQUE */
+
 function loadChats() {
   try {
-    return JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    return Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
 }
 
 function saveChats() {
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(chats));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
 }
 
 function currentChat() {
@@ -50,11 +51,27 @@ function createChat() {
 
   chats.unshift(chat);
   currentChatId = chat.id;
+  saveChats();
+  renderMessages();
+  renderHistory();
+}
+
+function addMessage(role, content, image = null) {
+  const chat = currentChat();
+  if (!chat) return;
+
+  chat.messages.push({ role, content, image });
+
+  if (role === "user" && chat.messages.length === 1) {
+    chat.title = content.slice(0, 35) || "Image";
+  }
 
   saveChats();
   renderMessages();
   renderHistory();
 }
+
+/* AFFICHAGE */
 
 function renderMessages() {
   if (!messages) return;
@@ -64,30 +81,30 @@ function renderMessages() {
   const chat = currentChat();
 
   if (!chat || chat.messages.length === 0) {
-    const welcome = document.createElement("div");
-    welcome.className = "sophia-welcome";
-    welcome.textContent = "Bonjour ! Je suis SOPHIA. Comment puis-je t'aider ?";
+    const welcome = document.createElement("p");
+    welcome.className = "welcome-text";
+    welcome.textContent =
+      "Bonjour ! Je suis SOPHIA. Comment puis-je t'aider ?";
     messages.appendChild(welcome);
     return;
   }
 
   chat.messages.forEach(message => {
-    const item = document.createElement("div");
-    item.className = "message " + message.role;
+    const element = document.createElement("div");
+    element.className = "message " + message.role;
 
-    const content = document.createElement("div");
-    content.textContent = message.content;
-    item.appendChild(content);
+    const text = document.createElement("div");
+    text.textContent = message.content;
+    element.appendChild(text);
 
     if (message.image) {
-      const img = document.createElement("img");
-      img.src = message.image;
-      img.alt = "Image de la conversation";
-      img.style.maxWidth = "220px";
-      item.appendChild(img);
+      const image = document.createElement("img");
+      image.src = message.image;
+      image.alt = "Image de conversation";
+      element.appendChild(image);
     }
 
-    messages.appendChild(item);
+    messages.appendChild(element);
   });
 
   messages.scrollTop = messages.scrollHeight;
@@ -115,25 +132,65 @@ function renderHistory() {
   });
 }
 
-function addMessage(role, content, image = null) {
-  const chat = currentChat();
+/* VOIX NATURELLE */
 
-  if (!chat) return;
+function chooseVoice(language = "fr") {
+  const voices = speechSynthesis.getVoices();
 
-  chat.messages.push({
-    role,
-    content,
-    image
-  });
+  const matching = voices.filter(voice =>
+    voice.lang.toLowerCase().startsWith(language.toLowerCase())
+  );
 
-  if (chat.messages.length === 1 && role === "user") {
-    chat.title = content.slice(0, 35) || "Image";
+  // Favoriser une voix féminine lorsqu'elle est identifiable
+  return matching.find(voice =>
+    /female|femme|amelie|audrey|denise|marie|samantha/i.test(voice.name)
+  ) || matching[0] || null;
+}
+
+function detectLanguage(text) {
+  const value = text.toLowerCase();
+
+  if (/\b(hello|good morning|thank you|how are you)\b/.test(value)) {
+    return "en";
   }
 
-  saveChats();
-  renderMessages();
-  renderHistory();
+  if (/\b(bonjou|mèsi|kijan|mwen|oubyen)\b/.test(value)) {
+    return "ht";
+  }
+
+  return "fr";
 }
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+
+  speechSynthesis.cancel();
+
+  const language = detectLanguage(text);
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  utterance.lang =
+    language === "en" ? "en-US" :
+    language === "ht" ? "fr-FR" : "fr-FR";
+
+  utterance.rate = 0.95;
+  utterance.pitch = 1.08;
+  utterance.volume = 1;
+
+  utterance.voice = chooseVoice(
+    language === "en" ? "en" : "fr"
+  );
+
+  speechSynthesis.speak(utterance);
+}
+
+if ("speechSynthesis" in window) {
+  speechSynthesis.onvoiceschanged = () => {
+    speechSynthesis.getVoices();
+  };
+}
+
+/* ENVOI DES MESSAGES */
 
 async function sendMessage(text) {
   if (busy) return;
@@ -154,9 +211,9 @@ async function sendMessage(text) {
   busy = true;
   if (sendButton) sendButton.disabled = true;
 
-  const chat = currentChat();
-
   try {
+    const chat = currentChat();
+
     const response = await fetch(API_URL + "/api/chat", {
       method: "POST",
       headers: {
@@ -164,10 +221,13 @@ async function sendMessage(text) {
       },
       body: JSON.stringify({
         messages: chat.messages
-          .filter(m => m.role === "user" || m.role === "assistant")
-          .map(m => ({
-            role: m.role,
-            content: m.content
+          .filter(message =>
+            message.role === "user" ||
+            message.role === "assistant"
+          )
+          .map(message => ({
+            role: message.role,
+            content: message.content
           })),
         image: image
       })
@@ -179,19 +239,18 @@ async function sendMessage(text) {
       throw new Error(data.error || "Erreur du serveur.");
     }
 
-    const answer = data.answer || data.response || data.reply;
+    const answer =
+      data.answer || data.response || data.reply;
 
     if (!answer) {
-      throw new Error("Le modèle n'a pas renvoyé de texte.");
+      throw new Error("SOPHIA n'a reçu aucune réponse.");
     }
 
     addMessage("assistant", answer);
+    speak(answer);
 
   } catch (error) {
-    addMessage(
-      "assistant",
-      "Je rencontre un problème : " + error.message
-    );
+    addMessage("assistant", "Erreur : " + error.message);
   } finally {
     busy = false;
     if (sendButton) sendButton.disabled = false;
@@ -199,19 +258,13 @@ async function sendMessage(text) {
   }
 }
 
-/* ENVOI DU FORMULAIRE */
+/* FORMULAIRE */
 
 if (form) {
   form.addEventListener("submit", event => {
     event.preventDefault();
     sendMessage(input ? input.value : "");
   });
-}
-
-/* NOUVELLE CONVERSATION */
-
-if (newChatButton) {
-  newChatButton.addEventListener("click", createChat);
 }
 
 /* MICROPHONE */
@@ -225,6 +278,7 @@ let listening = false;
 
 if (voiceButton && SpeechRecognition) {
   recognition = new SpeechRecognition();
+
   recognition.lang = "fr-FR";
   recognition.continuous = false;
   recognition.interimResults = false;
@@ -232,18 +286,24 @@ if (voiceButton && SpeechRecognition) {
   voiceButton.addEventListener("click", () => {
     if (listening) {
       recognition.stop();
-    } else {
+      return;
+    }
+
+    try {
       recognition.start();
+    } catch (error) {
+      console.error("Microphone :", error);
     }
   });
 
   recognition.onstart = () => {
     listening = true;
-    voiceButton.textContent = "🔵 Écoute...";
+    voiceButton.textContent = "🔵";
   };
 
   recognition.onresult = event => {
-    const transcript = event.results[0][0].transcript;
+    const transcript =
+      event.results[0][0].transcript;
 
     if (input) {
       input.value = transcript;
@@ -252,89 +312,26 @@ if (voiceButton && SpeechRecognition) {
   };
 
   recognition.onerror = event => {
-    console.error("Microphone :", event.error);
+    console.error("Erreur microphone :", event.error);
   };
 
   recognition.onend = () => {
     listening = false;
     voiceButton.textContent = "🎙️";
   };
+
+} else if (voiceButton) {
+  voiceButton.disabled = true;
+  voiceButton.title = "Reconnaissance vocale non disponible";
 }
 
-/* REPONSE VOCALE */
+/* NOUVELLE CONVERSATION */
 
-function speak(text) {
-  if (!("speechSynthesis" in window)) return;
-
-  speechSynthesis.cancel();
-
-  const speech = new SpeechSynthesisUtterance(text);
-  speech.lang = "fr-FR";
-  speech.rate = 1;
-  speech.pitch = 1;
-
-  speechSynthesis.speak(speech);
+if (newChatButton) {
+  newChatButton.addEventListener("click", createChat);
 }
 
-/* GENERATION D'IMAGES */
-
-async function generateImage(prompt) {
-  if (!prompt.trim()) return;
-
-  if (!currentChat()) createChat();
-
-  addMessage("user", "Crée une image : " + prompt);
-
-  try {
-    const response = await fetch(
-      API_URL + "/api/images/generate",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ prompt })
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "Génération impossible.");
-    }
-
-    if (!data.image) {
-      throw new Error("Aucune image reçue.");
-    }
-
-    const chat = currentChat();
-    chat.messages.push({
-      role: "assistant",
-      content: "Voici ton image.",
-      image: data.image
-    });
-
-    saveChats();
-    renderMessages();
-
-  } catch (error) {
-    addMessage("assistant", error.message);
-  }
-}
-
-/* BOUTON IMAGE */
-
-if (imageButton) {
-  imageButton.addEventListener("click", async () => {
-    const prompt = window.prompt(
-      "Décris l'image que SOPHIA doit créer :"
-    );
-
-    if (prompt) await generateImage(prompt);
-  });
-}
-
-/* AJOUT D'IMAGE POUR ANALYSE */
+/* AJOUT D'IMAGE */
 
 if (attachButton) {
   attachButton.addEventListener("click", () => {
@@ -347,7 +344,7 @@ if (attachButton) {
       if (!file) return;
 
       if (file.size > 3 * 1024 * 1024) {
-        alert("Image trop volumineuse. Maximum 3 Mo.");
+        alert("Image trop volumineuse : maximum 3 Mo.");
         return;
       }
 
@@ -355,10 +352,9 @@ if (attachButton) {
 
       reader.onload = () => {
         selectedImage = reader.result;
-
         if (input) {
+          input.placeholder = "Image prête. Pose ta question...";
           input.focus();
-          input.placeholder = "Image prête. Écris ta question...";
         }
       };
 
@@ -369,18 +365,59 @@ if (attachButton) {
   });
 }
 
-/* RACCOURCI ENTREE */
+/* CRÉATION D'IMAGE */
 
-if (input) {
-  input.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
+if (imageButton) {
+  imageButton.addEventListener("click", async () => {
+    const prompt = window.prompt(
+      "Décris l'image que SOPHIA doit créer :"
+    );
 
-      if (form && form.requestSubmit) {
-        form.requestSubmit();
-      } else {
-        sendMessage(input.value);
+    if (!prompt || !prompt.trim()) return;
+
+    if (!currentChat()) createChat();
+
+    addMessage("user", "Crée une image : " + prompt);
+
+    imageButton.disabled = true;
+
+    try {
+      const response = await fetch(
+        API_URL + "/api/images/generate",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ prompt })
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Création impossible.");
       }
+
+      if (!data.image) {
+        throw new Error("Aucune image reçue.");
+      }
+
+      const chat = currentChat();
+
+      chat.messages.push({
+        role: "assistant",
+        content: "Voici ton image.",
+        image: data.image
+      });
+
+      saveChats();
+      renderMessages();
+
+    } catch (error) {
+      addMessage("assistant", "Erreur : " + error.message);
+    } finally {
+      imageButton.disabled = false;
     }
   });
 }
@@ -394,4 +431,4 @@ if (!currentChat()) {
   renderHistory();
 }
 
-console.log("SOPHIA AI est initialisée.");
+console.log("SOPHIA AI prête.");
