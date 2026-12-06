@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#020817">
   <title>SOPHIA AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -12,9 +13,9 @@
 
   <aside class="sidebar" id="sidebar">
     <div class="brand">
-      <button id="menuButton">☰</button>
+      <button id="menuButton" aria-label="Fermer le menu">☰</button>
       <h2>∞ SOPHIA <span>AI</span></h2>
-      <button id="newChat">＋</button>
+      <button id="newChat" aria-label="Nouvelle conversation">＋</button>
     </div>
 
     <button class="nav active" id="newChatButton">✎ Nouveau chat</button>
@@ -37,18 +38,20 @@
 
     <header class="topbar">
       <button id="modelButton">✦ SOPHIA AI</button>
+
       <div class="top-actions">
         <select id="languageSelect" aria-label="Langue">
           <option value="fr">Français</option>
           <option value="en">English</option>
           <option value="ht">Kreyòl</option>
         </select>
-        <button id="soundButton" title="Son">🔊</button>
-        <button id="profileTop">●</button>
+        <button id="soundButton" title="Activer ou désactiver la voix">🔊</button>
+        <button id="profileTop" aria-label="Profil">●</button>
       </div>
     </header>
 
     <section class="conversation" id="conversation">
+
       <div class="welcome" id="welcome">
         <div class="orb">∞</div>
         <h1>Bonjour,</h1>
@@ -61,7 +64,7 @@
             <small>Poser une question</small>
           </button>
 
-          <button class="action-card" data-prompt="Aide-moi à créer une image.">
+          <button class="action-card" id="createImageButton">
             <span>▧</span>
             <strong>Créer une image</strong>
             <small>Générer une image</small>
@@ -84,15 +87,89 @@
       <div id="messages" class="messages"></div>
     </section>
 
+    <div class="image-preview" id="imagePreview" hidden>
+      <img id="previewImage" alt="Image sélectionnée">
+      <div>
+        <span>Image prête à envoyer</span>
+        <button type="button" id="removeImageButton">✕ Retirer</button>
+      </div>
+    </div>
+
     <form id="chatForm" class="composer">
-      <button type="button" id="attachButton" title="Joindre un fichier">📎</button>
-      <textarea id="messageInput" placeholder="Écrivez votre message..." rows="1"></textarea>
-      <button type="button" id="imageButton" title="Image">▧</button>
+      <input
+        type="file"
+        id="fileInput"
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+      >
+
+      <button type="button" id="attachButton" title="Joindre une image">📎</button>
+
+      <textarea
+        id="messageInput"
+        placeholder="Écrivez votre message..."
+        rows="1"
+      ></textarea>
+
+      <button type="button" id="imageButton" title="Créer une image">▧</button>
       <button type="button" id="voiceButton" title="Microphone">🎙</button>
       <button type="submit" id="sendButton" title="Envoyer">➤</button>
     </form>
 
+    <p class="disclaimer">SOPHIA peut parfois se tromper. Vérifiez les informations importantes.</p>
   </main>
+</div>
+
+<div class="modal" id="settingsModal" hidden>
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>⚙ Paramètres</h2>
+      <button type="button" id="closeSettings">✕</button>
+    </div>
+
+    <label for="themeSelect">Thème</label>
+    <select id="themeSelect">
+      <option value="dark">Sombre</option>
+      <option value="light">Clair</option>
+    </select>
+
+    <label for="fontSizeSelect">Taille du texte</label>
+    <select id="fontSizeSelect">
+      <option value="small">Petite</option>
+      <option value="medium" selected>Normale</option>
+      <option value="large">Grande</option>
+    </select>
+
+    <label for="voiceSelect">Voix</label>
+    <select id="voiceSelect">
+      <option value="auto">Voix automatique</option>
+    </select>
+
+    <label class="setting-check">
+      <input type="checkbox" id="speechToggle" checked>
+      Lire les réponses à voix haute
+    </label>
+
+    <label class="setting-check">
+      <input type="checkbox" id="enterToSend" checked>
+      Entrée pour envoyer
+    </label>
+
+    <button type="button" class="save-settings" id="saveSettings">
+      Enregistrer les paramètres
+    </button>
+  </div>
+</div>
+
+<div class="modal" id="searchModal" hidden>
+  <div class="modal-card">
+    <div class="modal-header">
+      <h2>Rechercher une conversation</h2>
+      <button type="button" id="closeSearch">✕</button>
+    </div>
+    <input id="searchInput" type="search" placeholder="Rechercher...">
+    <div id="searchResults"></div>
+  </div>
 </div>
 
 <script src="app.js"></script>
