@@ -1,5 +1,5 @@
 /* ==========================================
-   SOPHIA AI — VERSION VOCALE
+   SOPHIA AI — VERSION COMPLÈTE
    Chat • Micro • Voix • Historique • Images
 ========================================== */
 
@@ -104,6 +104,14 @@ function renderMessages() {
       element.appendChild(image);
     }
 
+    if (message.role === "assistant") {
+      const readButton = document.createElement("button");
+      readButton.type = "button";
+      readButton.textContent = "🔊 Écouter";
+      readButton.addEventListener("click", () => speak(message.content));
+      element.appendChild(readButton);
+    }
+
     messages.appendChild(element);
   });
 
@@ -132,16 +140,38 @@ function renderHistory() {
   });
 }
 
+/* NETTOYAGE DU TEXTE POUR LA VOIX */
+
+function cleanTextForSpeech(text) {
+  return String(text)
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/__(.*?)__/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/_(.*?)_/g, "$1")
+    .replace(/~~(.*?)~~/g, "$1")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/^\s*\d+\.\s+/gm, "")
+    .replace(/[*_~`#]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /* VOIX NATURELLE */
 
 function chooseVoice(language = "fr") {
+  if (!("speechSynthesis" in window)) return null;
+
   const voices = speechSynthesis.getVoices();
 
   const matching = voices.filter(voice =>
     voice.lang.toLowerCase().startsWith(language.toLowerCase())
   );
 
-  // Favoriser une voix féminine lorsqu'elle est identifiable
   return matching.find(voice =>
     /female|femme|amelie|audrey|denise|marie|samantha/i.test(voice.name)
   ) || matching[0] || null;
@@ -162,24 +192,32 @@ function detectLanguage(text) {
 }
 
 function speak(text) {
-  if (!("speechSynthesis" in window)) return;
+  if (!("speechSynthesis" in window)) {
+    alert("La lecture vocale n'est pas disponible dans ce navigateur.");
+    return;
+  }
+
+  const cleanText = cleanTextForSpeech(text);
+
+  if (!cleanText) return;
 
   speechSynthesis.cancel();
 
-  const language = detectLanguage(text);
-  const utterance = new SpeechSynthesisUtterance(text);
+  const language = detectLanguage(cleanText);
+  const utterance = new SpeechSynthesisUtterance(cleanText);
 
   utterance.lang =
-    language === "en" ? "en-US" :
-    language === "ht" ? "fr-FR" : "fr-FR";
+    language === "en" ? "en-US" : "fr-FR";
 
   utterance.rate = 0.95;
   utterance.pitch = 1.08;
   utterance.volume = 1;
 
-  utterance.voice = chooseVoice(
+  const voice = chooseVoice(
     language === "en" ? "en" : "fr"
   );
+
+  if (voice) utterance.voice = voice;
 
   speechSynthesis.speak(utterance);
 }
@@ -251,8 +289,10 @@ async function sendMessage(text) {
 
   } catch (error) {
     addMessage("assistant", "Erreur : " + error.message);
+
   } finally {
     busy = false;
+
     if (sendButton) sendButton.disabled = false;
     if (input) input.focus();
   }
@@ -336,11 +376,13 @@ if (newChatButton) {
 if (attachButton) {
   attachButton.addEventListener("click", () => {
     const picker = document.createElement("input");
+
     picker.type = "file";
     picker.accept = "image/png,image/jpeg,image/webp";
 
     picker.onchange = () => {
       const file = picker.files[0];
+
       if (!file) return;
 
       if (file.size > 3 * 1024 * 1024) {
@@ -352,8 +394,10 @@ if (attachButton) {
 
       reader.onload = () => {
         selectedImage = reader.result;
+
         if (input) {
-          input.placeholder = "Image prête. Pose ta question...";
+          input.placeholder =
+            "Image prête. Pose ta question...";
           input.focus();
         }
       };
@@ -416,6 +460,7 @@ if (imageButton) {
 
     } catch (error) {
       addMessage("assistant", "Erreur : " + error.message);
+
     } finally {
       imageButton.disabled = false;
     }
