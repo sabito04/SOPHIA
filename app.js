@@ -2,7 +2,7 @@ const API_URL = "https://sophia-ai.jnyvenermacenat.workers.dev";
 const STORAGE_KEY = "sophia_chats";
 const SETTINGS_KEY = "sophia_settings";
 
-const $ = (id) => document.getElementById(id);
+const $ = id => document.getElementById(id);
 
 const elements = {
   sidebar: $("sidebar"),
@@ -65,11 +65,11 @@ let settings = {
 };
 
 try {
-  const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
-  settings = { ...settings, ...saved };
-} catch (error) {
-  console.warn("Paramètres non chargés.");
-}
+  settings = {
+    ...settings,
+    ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}")
+  };
+} catch {}
 
 function loadChats() {
   try {
@@ -83,9 +83,8 @@ function loadChats() {
 function saveChats() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
-  } catch (error) {
-    console.warn("Historique trop volumineux.");
-    showNotice("L'historique est plein. Certaines images ne seront peut-être pas conservées.");
+  } catch {
+    showNotice("Historique plein : certaines images ne seront pas conservées.");
   }
 }
 
@@ -152,7 +151,7 @@ function renderMessages() {
   const chat = getCurrentChat();
   elements.messages.replaceChildren();
 
-  if (!chat || chat.messages.length === 0) {
+  if (!chat || !chat.messages.length) {
     if (elements.welcome) elements.welcome.style.display = "block";
     return;
   }
@@ -178,8 +177,9 @@ function renderMessages() {
     if (message.image) {
       const img = document.createElement("img");
       img.src = message.image;
-      img.alt = "Image dans la conversation";
+      img.alt = "Image de la conversation";
       img.className = "message-image";
+      img.loading = "lazy";
       item.appendChild(img);
     }
 
@@ -246,11 +246,35 @@ function showTyping(show) {
 
 function extractReply(data) {
   if (typeof data === "string") return data;
+
   return data?.response ||
     data?.result?.response ||
     data?.output?.[0]?.content?.[0]?.text ||
     data?.choices?.[0]?.message?.content ||
     "Je n'ai pas reçu de réponse. Réessaie.";
+}
+
+function setWaiting(value) {
+  isWaiting = value;
+  if (elements.sendButton) elements.sendButton.disabled = value;
+  if (elements.createImageButton) elements.createImageButton.disabled = value;
+  if (elements.imageButton) elements.imageButton.disabled = value;
+}
+
+async function postJSON(path, body) {
+  const response = await fetch(`${API_URL}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.details || data.error || `Erreur serveur (${response.status})`);
+  }
+
+  return data;
 }
 
 async function sendMessage(text) {
@@ -265,63 +289,68 @@ async function sendMessage(text) {
   selectedImage = null;
   clearImagePreview();
 
-  addMessage("user", message, image);
+  addMessage("user", message || "Image envoyée.", image);
 
-  isWaiting = true;
-  if (elements.sendButton) elements.sendButton.disabled = true;
+  setWaiting(true);
   showTyping(true);
 
   try {
+    // Une image jointe avec une consigne est envoyée en modification.
+    if (image) {
+      const prompt = message ||
+        "Améliore cette image tout en conservant son sujet principal.";
+
+      const data = await postJSON("/api/images/edit", {
+        prompt,
+        image
+      });
+
+      if (!data.image) {
+        throw new Error("Aucune image modifiée reçue.");
+      }
+
+      addMessage("assistant", "Voici ton image modifiée par SOPHIA.", data.image);
+      return;
+    }
+
     const chat = getCurrentChat();
 
     const messages = chat.messages
-      .filter(item => item.role === "user" || item.role === "assistant")
+      .filter(item =>
+        (item.role === "user" || item.role === "assistant") &&
+        !item.image
+      )
       .map(item => ({
         role: item.role,
-        content: item.content || "Décris cette image."
+        content: item.content || ""
       }));
 
-    const response = await fetch(`${API_URL}/api/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        messages,
-        image: image || null
-      })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || data.message || `Erreur serveur (${response.status})`);
-    }
-
+    const data = await postJSON("/api/chat", { messages });
     const reply = extractReply(data);
+
     addMessage("assistant", reply);
 
     if (settings.speech) speak(reply);
 
   } catch (error) {
     console.error(error);
-    addMessage(
-      "assistant",
-      "Je rencontre un problème de connexion avec mon serveur. Vérifie ta connexion Internet et réessaie."
-    );
+    addMessage("assistant", "Je rencontre un problème pendant le traitement. Réessaie.");
     showNotice(error.message || "Erreur de connexion.");
   } finally {
-    isWaiting = false;
+    setWaiting(false);
     showTyping(false);
-    if (elements.sendButton) elements.sendButton.disabled = false;
     elements.messageInput?.focus();
   }
 }
 
 elements.chatForm?.addEventListener("submit", event => {
   event.preventDefault();
+
   const text = elements.messageInput?.value || "";
   if (!text.trim() && !selectedImage) return;
 
   if (elements.messageInput) elements.messageInput.value = "";
+
   sendMessage(text);
 });
 
@@ -336,25 +365,58 @@ elements.messageInput?.addEventListener("keydown", event => {
   }
 });
 
+// Préparation des images pour le modèle de modification.
+function resizeImage(dataUrl, maxSize = 512) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+
+    img.onload = () => {
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("Impossible de préparer l'image."));
+        return;
+      }
+
+      context.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+
+    img.onerror = () => reject(new Error("Image impossible à lire."));
+    img.src = dataUrl;
+  });
+}
+
 function showImagePreview(dataUrl) {
   selectedImage = dataUrl;
 
   if (elements.previewImage) elements.previewImage.src = dataUrl;
   if (elements.imagePreview) elements.imagePreview.style.display = "flex";
+
+  showNotice("Image sélectionnée. Écris les modifications souhaitées.");
 }
 
 function clearImagePreview() {
   selectedImage = null;
+
   if (elements.previewImage) elements.previewImage.src = "";
   if (elements.imagePreview) elements.imagePreview.style.display = "none";
   if (elements.fileInput) elements.fileInput.value = "";
 }
 
-elements.attachButton?.addEventListener("click", () => {
+function selectImage() {
   elements.fileInput?.click();
-});
+}
 
-elements.fileInput?.addEventListener("change", event => {
+elements.attachButton?.addEventListener("click", selectImage);
+elements.imageButton?.addEventListener("click", selectImage);
+
+elements.fileInput?.addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
 
@@ -368,23 +430,33 @@ elements.fileInput?.addEventListener("change", event => {
     return;
   }
 
-  const reader = new FileReader();
+  try {
+    const reader = new FileReader();
 
-  reader.onload = () => showImagePreview(reader.result);
-  reader.onerror = () => showNotice("Impossible de lire cette image.");
-  reader.readAsDataURL(file);
+    const dataUrl = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Impossible de lire cette image."));
+      reader.readAsDataURL(file);
+    });
+
+    const resized = await resizeImage(dataUrl, 512);
+    showImagePreview(resized);
+
+  } catch (error) {
+    showNotice(error.message);
+  }
 });
 
 elements.removeImageButton?.addEventListener("click", clearImagePreview);
 
 function getSpeechLanguage() {
   const selected = elements.languageSelect?.value || "fr";
-  const languages = {
+
+  return {
     fr: "fr-FR",
     en: "en-US",
     ht: "fr-FR"
-  };
-  return languages[selected] || selected;
+  }[selected] || selected;
 }
 
 function speak(text) {
@@ -402,10 +474,11 @@ function speak(text) {
     const voice = voices.find(item => item.name === preferred);
     if (voice) utterance.voice = voice;
   } else {
+    const prefix = (elements.languageSelect?.value || "fr").toLowerCase();
+
     const voice = voices.find(item =>
-      item.lang.toLowerCase().startsWith(
-        (elements.languageSelect?.value || "fr").toLowerCase()
-      ) && /female|femme|zira|samantha|google français/i.test(item.name)
+      item.lang.toLowerCase().startsWith(prefix) &&
+      /female|femme|zira|samantha|google français/i.test(item.name)
     );
 
     if (voice) utterance.voice = voice;
@@ -446,13 +519,16 @@ function setupVoiceRecognition() {
 
   recognition.onresult = event => {
     const transcript = event.results[0][0].transcript;
+
     if (elements.messageInput) {
       elements.messageInput.value =
         `${elements.messageInput.value} ${transcript}`.trim();
     }
   };
 
-  recognition.onerror = () => showNotice("Micro indisponible ou autorisation refusée.");
+  recognition.onerror = () => {
+    showNotice("Micro indisponible ou autorisation refusée.");
+  };
 
   recognition.onend = () => {
     isListening = false;
@@ -559,61 +635,57 @@ elements.searchInput?.addEventListener("input", () => {
       button.type = "button";
       button.className = "search-result";
       button.textContent = chat.title;
+
       button.addEventListener("click", () => {
         openChat(chat.id);
         closeModal(elements.searchModal);
       });
+
       elements.searchResults.appendChild(button);
     });
 });
 
+// CRÉATION D'UNE NOUVELLE IMAGE
 async function generateImage() {
-  const prompt = window.prompt("Décris l'image que tu souhaites créer :");
+  if (isWaiting) return;
+
+  const prompt = window.prompt(
+    "Décris l'image que tu souhaites créer :"
+  );
+
   if (!prompt?.trim()) return;
 
   if (!currentChatId) createChat();
 
   addMessage("user", `Créer une image : ${prompt}`);
 
-  isWaiting = true;
+  setWaiting(true);
   showTyping(true);
 
   try {
-    const response = await fetch(`${API_URL}/api/images/generate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt })
-    });
+    const data = await postJSON("/api/images/generate", { prompt });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || `Erreur image (${response.status})`);
-    }
-
-    const image = data.image || data.url || data.result?.image;
-
-    if (!image) {
+    if (!data.image) {
       throw new Error("Le serveur n'a pas retourné d'image.");
     }
 
-    addMessage("assistant", "Voici l'image créée par SOPHIA.", image);
+    addMessage("assistant", "Voici l'image créée par SOPHIA.", data.image);
 
   } catch (error) {
     console.error(error);
-    addMessage("assistant", "Je n'ai pas pu créer l'image. Vérifie le service d'image et réessaie.");
+    addMessage("assistant", "Je n'ai pas pu créer cette image.");
     showNotice(error.message || "Erreur de génération.");
   } finally {
-    isWaiting = false;
+    setWaiting(false);
     showTyping(false);
   }
 }
 
-elements.imageButton?.addEventListener("click", generateImage);
 elements.createImageButton?.addEventListener("click", generateImage);
 
 elements.webButton?.addEventListener("click", () => {
   const query = window.prompt("Que souhaites-tu rechercher sur Internet ?");
+
   if (query?.trim()) {
     window.open(
       "https://www.google.com/search?q=" + encodeURIComponent(query),
@@ -624,7 +696,7 @@ elements.webButton?.addEventListener("click", () => {
 });
 
 elements.libraryButton?.addEventListener("click", () => {
-  showNotice("Ta bibliothèque de fichiers sera ajoutée dans une prochaine version.");
+  showNotice("Ta bibliothèque sera ajoutée dans une prochaine version.");
 });
 
 elements.discoverButton?.addEventListener("click", () => {
@@ -632,7 +704,7 @@ elements.discoverButton?.addEventListener("click", () => {
 });
 
 elements.helpButton?.addEventListener("click", () => {
-  showNotice("Écris ta question dans la zone de discussion pour parler à SOPHIA.");
+  showNotice("Écris ta question dans la zone de discussion.");
 });
 
 elements.profileButton?.addEventListener("click", () => {
