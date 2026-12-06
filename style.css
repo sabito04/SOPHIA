@@ -1,121 +1,564 @@
-/* ==================================
-   SOPHIA - ANIMATION DE LA PLANÈTE
-================================== */
-
-.sophia-visual {
-  width: min(440px, 90%);
-  aspect-ratio: 1 / 1;
-  margin: 0 auto 25px;
-  position: relative;
-  isolation: isolate;
-  border-radius: 50%;
-  transition: filter .5s ease;
+:root {
+  --bg: #070b16;
+  --panel: #0d1425;
+  --panel2: #111c31;
+  --border: #1d2b45;
+  --text: #edf4ff;
+  --muted: #8b9bb5;
+  --blue: #2589ff;
+  --blue2: #1264d8;
+  --danger: #ff5268;
+  --radius: 16px;
 }
 
-.sophia-visual::before {
-  content: "";
-  position: absolute;
-  inset: 8%;
-  z-index: -1;
-  border-radius: 50%;
-  background: rgba(0, 125, 255, .18);
-  filter: blur(35px);
-  opacity: .65;
-  transition: opacity .4s, transform .4s;
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  animation: none !important;
+  transition: none !important;
 }
 
-.sophia-visual img {
-  display: block;
+html, body {
   width: 100%;
+  min-height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Arial, sans-serif;
+}
+
+body {
+  overflow: hidden;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  color: var(--text);
+}
+
+.app-container,
+.app {
+  display: flex;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* BARRE LATERALE */
+
+#sidebar,
+.sidebar {
+  width: 270px;
+  min-width: 270px;
   height: 100%;
+  padding: 18px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow-y: auto;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 23px;
+  font-weight: bold;
+  color: var(--blue);
+  padding: 10px 5px;
+}
+
+.brand img {
+  width: 38px;
+  height: 38px;
   object-fit: contain;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nav button,
+#newChat,
+#newChatButton,
+#searchChats,
+#libraryButton,
+#discoverButton,
+#settingsButton,
+#helpButton,
+#profileButton,
+#darkModeButton {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.nav button:hover,
+.nav button.active,
+#newChat:hover,
+#newChatButton:hover {
+  background: var(--panel2);
+  border-color: var(--border);
+}
+
+.history {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 80px;
+}
+
+.history-item {
+  padding: 11px;
+  margin: 5px 0;
+  border-radius: 9px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.history-item:hover {
+  background: var(--panel2);
+  color: var(--text);
+}
+
+/* ZONE PRINCIPALE */
+
+.main-area,
+.main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--bg);
+}
+
+.topbar {
+  height: 65px;
+  min-height: 65px;
+  padding: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.topbar button,
+.top-actions button {
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+
+/* CONVERSATION */
+
+#conversation,
+.conversation {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative;
+  padding: 25px;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(rgba(7,11,22,.78), rgba(7,11,22,.88)),
+    url("./assets/sophia-home.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* ACCUEIL SOPHIA */
+
+#welcome,
+.welcome {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 18px;
+  padding: 25px;
+}
+
+#welcome h1,
+.welcome h1 {
+  font-size: clamp(30px, 5vw, 48px);
+  color: white;
+}
+
+#welcome p,
+.welcome p {
+  color: #c2d6f5;
+  max-width: 550px;
+  line-height: 1.7;
+}
+
+#sophiaVisual,
+.sophia-visual {
+  width: min(280px, 70vw);
+  aspect-ratio: 1;
   border-radius: 50%;
-  filter: drop-shadow(0 0 15px rgba(0, 120, 255, .4));
-  animation: sophiaIdle 6s ease-in-out infinite;
-  transition: filter .4s;
+  background-image: url("./assets/sophia-home.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  animation: none !important;
 }
 
-/* Animation lorsque SOPHIA parle */
+/* MESSAGES */
 
-.sophia-visual.sophia-speaking {
-  animation: sophiaGlow 1.5s ease-in-out infinite;
+#messages,
+.messages {
+  width: 100%;
+  max-width: 900px;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
-.sophia-visual.sophia-speaking::before {
-  opacity: 1;
-  transform: scale(1.12);
-  animation: sophiaAura 1.5s ease-in-out infinite;
+.message {
+  max-width: 85%;
+  padding: 14px 17px;
+  border-radius: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 
-.sophia-visual.sophia-speaking img {
-  animation: sophiaTalking 1.5s ease-in-out infinite;
-  filter:
-    drop-shadow(0 0 12px #008cff)
-    drop-shadow(0 0 28px #0066ff)
-    drop-shadow(0 0 45px #00c8ff);
+.user-message,
+.message.user {
+  align-self: flex-end;
+  background: #145bb4;
+  color: white;
+  border-bottom-right-radius: 4px;
 }
 
-/* Mouvement au repos */
-
-@keyframes sophiaIdle {
-  0%, 100% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.015);
-  }
+.assistant-message,
+.message.assistant {
+  align-self: flex-start;
+  background: rgba(13,20,37,.94);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-bottom-left-radius: 4px;
 }
 
-/* Pulsation pendant la voix */
-
-@keyframes sophiaTalking {
-  0%, 100% {
-    transform: scale(1);
-  }
-
-  50% {
-    transform: scale(1.045);
-  }
+.message img {
+  max-width: 100%;
+  border-radius: 12px;
+  margin-top: 10px;
 }
 
-@keyframes sophiaGlow {
-  0%, 100% {
-    filter: brightness(1);
-  }
+/* ZONE DE SAISIE */
 
-  50% {
-    filter: brightness(1.35);
-  }
+.composer-area,
+.composer {
+  padding: 15px 20px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
 }
 
-@keyframes sophiaAura {
-  0%, 100% {
-    opacity: .55;
-    transform: scale(1);
-  }
-
-  50% {
-    opacity: 1;
-    transform: scale(1.16);
-  }
+#chatForm {
+  max-width: 900px;
+  margin: auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: var(--panel2);
 }
 
-/* Téléphones */
+#messageInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 45px;
+  max-height: 160px;
+  resize: vertical;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: white;
+  padding: 12px;
+}
+
+#messageInput::placeholder {
+  color: var(--muted);
+}
+
+#chatForm button,
+#sendButton,
+#attachButton,
+#imageButton,
+#voiceButton,
+#soundButton {
+  border: 1px solid var(--border);
+  background: #14233b;
+  border-radius: 11px;
+  padding: 11px;
+  color: white;
+}
+
+#sendButton {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+/* APERCU IMAGE */
+
+#imagePreview {
+  max-width: 900px;
+  margin: 10px auto;
+}
+
+#previewImage {
+  max-width: 150px;
+  max-height: 120px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+/* CARTES ET BOUTONS */
+
+.quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.action-card {
+  background: rgba(13,20,37,.9);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 15px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.action-card:hover {
+  border-color: var(--blue);
+}
+
+/* FENETRES PARAMETRES */
+
+#settingsModal,
+#searchModal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 15px;
+  background: rgba(0,0,0,.75);
+}
+
+#settingsModal.open,
+#searchModal.open {
+  display: flex;
+}
+
+.modal-content {
+  width: min(500px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.modal-content h2 {
+  margin-bottom: 18px;
+}
+
+.modal-content label {
+  display: block;
+  margin: 13px 0 7px;
+  color: var(--muted);
+}
+
+.modal-content input,
+.modal-content select,
+.modal-content textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel2);
+  color: white;
+}
+
+#closeSettings,
+#closeSearch,
+#saveSettings {
+  padding: 11px 15px;
+  margin-top: 15px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--blue);
+  color: white;
+}
+
+/* NOTIFICATIONS */
+
+.sophia-notice {
+  position: fixed;
+  bottom: 95px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2000;
+  padding: 12px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel2);
+  color: white;
+}
+
+/* INDICATEUR DE CHARGEMENT */
+
+.typing-indicator {
+  color: var(--blue);
+  padding: 12px;
+}
+
+/* MODE CLAIR */
+
+body.light-theme {
+  --bg: #edf3fc;
+  --panel: #ffffff;
+  --panel2: #e8eef8;
+  --border: #d1dbea;
+  --text: #17243b;
+  --muted: #63728a;
+}
+
+body.light-theme #conversation {
+  background-image:
+    linear-gradient(rgba(237,243,252,.82), rgba(237,243,252,.9)),
+    url("./assets/sophia-home.png");
+}
+
+body.light-theme .assistant-message {
+  background: white;
+  color: #17243b;
+}
+
+body.light-theme #messageInput {
+  color: #17243b;
+}
+
+/* TAILLE DU TEXTE */
+
+body.font-small {
+  font-size: 13px;
+}
+
+body.font-medium {
+  font-size: 16px;
+}
+
+body.font-large {
+  font-size: 19px;
+}
+
+/* BARRES DE DEFILEMENT */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #29466c transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #29466c;
+  border-radius: 10px;
+}
+
+/* TELEPHONE ET TABLETTE */
+
+@media (max-width: 800px) {
+  #sidebar,
+  .sidebar {
+    position: fixed;
+    z-index: 500;
+    left: -280px;
+    top: 0;
+    transition: none !important;
+  }
+
+  #sidebar.open,
+  .sidebar.open {
+    left: 0;
+  }
+
+  #conversation,
+  .conversation {
+    padding: 15px;
+    background-attachment: scroll;
+  }
+
+  .message {
+    max-width: 95%;
+  }
+}
 
 @media (max-width: 520px) {
-  .sophia-visual {
-    width: min(300px, 85%);
-    margin-bottom: 18px;
+  .topbar {
+    padding: 0 10px;
   }
-}
 
-/* Respect des préférences de mouvement */
+  .composer-area,
+  .composer {
+    padding: 10px;
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .sophia-visual,
-  .sophia-visual img,
-  .sophia-visual::before {
-    animation: none !important;
+  #chatForm {
+    gap: 5px;
+  }
+
+  #messageInput {
+    padding: 9px;
+  }
+
+  #welcome h1 {
+    font-size: 30px;
+  }
+
+  .quick-actions {
+    gap: 7px;
+  }
+
+  .action-card {
+    padding: 10px;
   }
 }
