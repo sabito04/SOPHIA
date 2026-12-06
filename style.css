@@ -40,10 +40,10 @@ button {
   overflow: hidden;
   background:
     linear-gradient(rgba(0, 3, 15, .20), rgba(0, 3, 15, .38)),
-    url("fond-sophia.png") center center / cover no-repeat;
+    url("Fond-sophia.png") center center / cover no-repeat;
 }
 
-/* MENU LATÉRAL */
+/* SIDEBAR */
 
 .sidebar {
   width: 310px;
@@ -125,7 +125,7 @@ button {
   margin-top: 15px;
 }
 
-/* ZONE PRINCIPALE */
+/* MAIN */
 
 .main {
   flex: 1;
@@ -136,6 +136,8 @@ button {
   position: relative;
   background: rgba(0, 4, 20, .12);
 }
+
+/* TOP BAR */
 
 .topbar {
   height: 75px;
@@ -215,6 +217,8 @@ button {
   margin: 10px 0 35px;
 }
 
+/* QUICK ACTIONS */
+
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(4, minmax(130px, 1fr));
@@ -287,7 +291,7 @@ button {
   border: 1px solid rgba(0, 145, 255, .5);
 }
 
-/* BARRE DE MESSAGE */
+/* MESSAGE INPUT */
 
 .composer {
   width: calc(100% - 60px);
@@ -339,7 +343,18 @@ button {
   font-size: 28px;
 }
 
-/* ADAPTATION MOBILE */
+/* SCROLLBAR */
+
+::-webkit-scrollbar {
+  width: 7px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #087cff;
+  border-radius: 10px;
+}
+
+/* MOBILE */
 
 @media (max-width: 850px) {
   .sidebar {
