@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080d17">
+  <meta name="theme-color" content="#03050b">
+  <meta name="description" content="SOPHIA AI - Assistante intelligente">
   <title>SOPHIA AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
 
-<div class="app-container">
+<div class="app-container" id="app">
 
   <!-- BARRE LATERALE -->
   <aside class="sidebar" id="sidebar">
@@ -21,22 +22,23 @@
     </div>
 
     <button class="sidebar-button" id="newChat" type="button">
-      ＋ Nouvelle conversation
+      <span>＋</span> Nouvelle conversation
     </button>
 
     <button class="sidebar-button" id="searchChats" type="button">
-      🔎 Rechercher
+      <span>⌕</span> Rechercher
     </button>
 
     <button class="sidebar-button" id="libraryButton" type="button">
-      📁 Bibliothèque
+      <span>▤</span> Bibliothèque
     </button>
 
     <button class="sidebar-button" id="discoverButton" type="button">
-      ✨ Découvrir
+      <span>✧</span> Découvrir
     </button>
 
-    <div class="sidebar-section-title">Historique</div>
+    <div class="sidebar-section-title">TES CONVERSATIONS</div>
+
     <div id="history"></div>
 
     <div class="sidebar-bottom">
@@ -46,30 +48,37 @@
       </button>
 
       <button class="sidebar-button" id="darkModeButton" type="button">
-        🌙 Mode sombre / clair
+        ◐ Mode sombre / clair
       </button>
 
       <button class="sidebar-button" id="helpButton" type="button">
-        ❓ Aide
+        ? Aide
       </button>
 
       <button class="sidebar-button" id="profileButton" type="button">
-        👤 Mon profil
+        ◉ Mon profil
       </button>
 
     </div>
 
   </aside>
 
-  <!-- ZONE PRINCIPALE -->
+  <!-- CONTENU PRINCIPAL -->
   <main class="main-area">
 
-    <!-- BARRE SUPERIEURE -->
+    <!-- BARRE DU HAUT -->
     <header class="topbar">
 
       <div class="topbar-left">
-        <button id="menuButton" type="button">☰</button>
-        <button id="modelButton" type="button">SOPHIA AI</button>
+
+        <button id="menuButton" type="button" aria-label="Menu">
+          ☰
+        </button>
+
+        <button id="modelButton" type="button">
+          SOPHIA <span>AI⌄</span>
+        </button>
+
       </div>
 
       <div class="topbar-right">
@@ -80,11 +89,11 @@
           <option value="ht">Kreyòl</option>
         </select>
 
-        <button id="soundButton" type="button" title="Activer ou désactiver la voix">
+        <button id="soundButton" type="button" title="Voix">
           🔊
         </button>
 
-        <button id="profileTop" type="button">
+        <button id="profileTop" type="button" aria-label="Profil">
           👤
         </button>
 
@@ -92,71 +101,109 @@
 
     </header>
 
-    <!-- CONVERSATION -->
+    <!-- ESPACE CHAT -->
     <section id="conversation">
 
+      <!-- ACCUEIL -->
       <div id="welcome">
 
-        <h1>Bonjour, je suis SOPHIA.</h1>
+        <div class="welcome-logo" id="sophiaVisual">
+          <span>S</span>
+        </div>
+
+        <h1>Que puis-je faire pour toi ?</h1>
 
         <p>
-          Ton assistante intelligente.
-          Pose-moi une question ou commence une conversation.
+          Je suis SOPHIA, ton assistante intelligente.
+          Pose-moi une question pour commencer.
         </p>
 
         <div class="quick-actions">
 
-          <button class="quick-card" data-prompt="Explique-moi un sujet simplement." type="button">
-            📚 Apprendre quelque chose
+          <button class="quick-card"
+            data-prompt="Explique-moi un sujet simplement."
+            type="button">
+            <span>📚</span>
+            <strong>Apprendre</strong>
+            <small>Découvrir de nouvelles connaissances</small>
           </button>
 
-          <button class="quick-card" data-prompt="Aide-moi à résoudre cet exercice." type="button">
-            🧠 Résoudre un exercice
+          <button class="quick-card"
+            data-prompt="Aide-moi à résoudre cet exercice."
+            type="button">
+            <span>🧠</span>
+            <strong>Résoudre</strong>
+            <small>Comprendre un exercice</small>
           </button>
 
-          <button class="quick-card" data-prompt="Aide-moi à écrire un texte." type="button">
-            ✍️ Écrire un texte
+          <button class="quick-card"
+            data-prompt="Aide-moi à écrire un texte."
+            type="button">
+            <span>✍️</span>
+            <strong>Écrire</strong>
+            <small>Créer un texte ou un document</small>
           </button>
 
-          <button class="quick-card" id="createImageButton" type="button">
-            🎨 Créer une image
+          <button class="quick-card"
+            id="createImageButton"
+            type="button">
+            <span>🎨</span>
+            <strong>Créer une image</strong>
+            <small>Donner vie à une idée</small>
           </button>
 
-          <button class="quick-card" id="webButton" type="button">
-            🌐 Rechercher sur Internet
+          <button class="quick-card"
+            id="webButton"
+            type="button">
+            <span>🌐</span>
+            <strong>Internet</strong>
+            <small>Rechercher des informations</small>
           </button>
 
-          <button class="quick-card" id="newChatButton" type="button">
-            💬 Nouvelle discussion
+          <button class="quick-card"
+            id="newChatButton"
+            type="button">
+            <span>＋</span>
+            <strong>Nouvelle discussion</strong>
+            <small>Commencer une conversation</small>
           </button>
 
         </div>
 
       </div>
 
+      <!-- MESSAGES -->
       <div id="messages"></div>
 
     </section>
 
-    <!-- APERCU IMAGE -->
+    <!-- ZONE DE COMPOSITION -->
     <div class="composer-area">
 
       <div id="imagePreview" style="display:none">
 
-        <img id="previewImage" src="" alt="Aperçu de l'image">
+        <img id="previewImage" src="" alt="Aperçu">
 
         <button id="removeImageButton" type="button">
-          Supprimer l'image ✕
+          ✕
         </button>
 
       </div>
 
-      <!-- ZONE DE SAISIE -->
       <form id="chatForm">
 
-        <button id="attachButton" type="button" title="Joindre une image">
-          📎
-        </button>
+        <!-- BOUTON PLUS -->
+        <div class="plus-container">
+
+          <button
+            type="button"
+            id="attachButton"
+            title="Ajouter une image ou un fichier"
+            aria-label="Ajouter une pièce jointe">
+            ＋
+          </button>
+
+        </div>
 
         <input
           type="file"
@@ -165,22 +212,32 @@
           hidden
         >
 
-        <button id="imageButton" type="button" title="Créer une image">
+        <button
+          id="imageButton"
+          type="button"
+          title="Créer une image">
           🎨
         </button>
 
         <textarea
           id="messageInput"
-          placeholder="Écris ton message à SOPHIA..."
+          placeholder="Écris un message à SOPHIA..."
           rows="1"
-        ></textarea>
+          aria-label="Message">
+        </textarea>
 
-        <button id="voiceButton" type="button" title="Parler">
+        <button
+          id="voiceButton"
+          type="button"
+          title="Parler à SOPHIA">
           🎤
         </button>
 
-        <button id="sendButton" type="submit" title="Envoyer">
-          ➤
+        <button
+          id="sendButton"
+          type="submit"
+          title="Envoyer">
+          ↑
         </button>
 
       </form>
@@ -195,7 +252,7 @@
 
 </div>
 
-<!-- FENETRE DES PARAMETRES -->
+<!-- PARAMÈTRES -->
 <div class="modal" id="settingsModal" hidden>
 
   <div class="modal-content">
@@ -203,7 +260,7 @@
     <div class="modal-header">
       <h2>⚙️ Paramètres</h2>
 
-      <button id="closeSettings" type="button" aria-label="Fermer">
+      <button id="closeSettings" type="button">
         ✕
       </button>
     </div>
@@ -247,13 +304,13 @@
 
 </div>
 
-<!-- FENETRE DE RECHERCHE -->
+<!-- RECHERCHE -->
 <div class="modal" id="searchModal" hidden>
 
   <div class="modal-content">
 
     <div class="modal-header">
-      <h2>🔎 Rechercher une conversation</h2>
+      <h2>⌕ Rechercher une conversation</h2>
 
       <button id="closeSearch" type="button">
         ✕
@@ -263,7 +320,7 @@
     <input
       type="search"
       id="searchInput"
-      placeholder="Rechercher dans tes conversations..."
+      placeholder="Rechercher une conversation..."
     >
 
     <div id="searchResults"></div>
