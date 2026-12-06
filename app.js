@@ -1,479 +1,683 @@
-/* ==========================================
-   SOPHIA AI — VERSION COMPLÈTE
-   Chat • Micro • Voix • Historique • Images
-========================================== */
-
 const API_URL = "https://sophia-ai.jnyvenermacenat.workers.dev";
 const STORAGE_KEY = "sophia_chats";
+const SETTINGS_KEY = "sophia_settings";
 
-const $ = id => document.getElementById(id);
+const $ = (id) => document.getElementById(id);
 
-const form = $("chatForm");
-const input = $("messageInput");
-const messages = $("messages");
-const sendButton = $("sendButton");
-const voiceButton = $("voiceButton");
-const attachButton = $("attachButton");
-const imageButton = $("imageButton");
-const newChatButton = $("newChat");
-const historyElement = $("history");
+const elements = {
+  sidebar: $("sidebar"),
+  menuButton: $("menuButton"),
+  conversation: $("conversation"),
+  welcome: $("welcome"),
+  messages: $("messages"),
+  chatForm: $("chatForm"),
+  messageInput: $("messageInput"),
+  sendButton: $("sendButton"),
+  newChat: $("newChat"),
+  newChatButton: $("newChatButton"),
+  history: $("history"),
+  attachButton: $("attachButton"),
+  imageButton: $("imageButton"),
+  voiceButton: $("voiceButton"),
+  fileInput: $("fileInput"),
+  imagePreview: $("imagePreview"),
+  previewImage: $("previewImage"),
+  removeImageButton: $("removeImageButton"),
+  soundButton: $("soundButton"),
+  languageSelect: $("languageSelect"),
+  settingsButton: $("settingsButton"),
+  settingsModal: $("settingsModal"),
+  closeSettings: $("closeSettings"),
+  saveSettings: $("saveSettings"),
+  themeSelect: $("themeSelect"),
+  fontSizeSelect: $("fontSizeSelect"),
+  voiceSelect: $("voiceSelect"),
+  speechToggle: $("speechToggle"),
+  enterToSend: $("enterToSend"),
+  darkModeButton: $("darkModeButton"),
+  searchChats: $("searchChats"),
+  searchModal: $("searchModal"),
+  closeSearch: $("closeSearch"),
+  searchInput: $("searchInput"),
+  searchResults: $("searchResults"),
+  webButton: $("webButton"),
+  createImageButton: $("createImageButton"),
+  libraryButton: $("libraryButton"),
+  discoverButton: $("discoverButton"),
+  helpButton: $("helpButton"),
+  profileButton: $("profileButton"),
+  profileTop: $("profileTop")
+};
 
 let chats = loadChats();
 let currentChatId = null;
 let selectedImage = null;
-let busy = false;
+let isWaiting = false;
+let recognition = null;
+let isListening = false;
 
-/* HISTORIQUE */
+let settings = {
+  theme: "dark",
+  fontSize: "medium",
+  voice: "auto",
+  speech: true,
+  enterToSend: true
+};
+
+try {
+  const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+  settings = { ...settings, ...saved };
+} catch (error) {
+  console.warn("Paramètres non chargés.");
+}
 
 function loadChats() {
   try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return Array.isArray(data) ? data : [];
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    return Array.isArray(saved) ? saved : [];
   } catch {
     return [];
   }
 }
 
 function saveChats() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+  } catch (error) {
+    console.warn("Historique trop volumineux.");
+    showNotice("L'historique est plein. Certaines images ne seront peut-être pas conservées.");
+  }
 }
 
-function currentChat() {
+function saveSettings() {
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+}
+
+function createId() {
+  return Date.now().toString() + Math.random().toString(16).slice(2);
+}
+
+function getCurrentChat() {
   return chats.find(chat => chat.id === currentChatId);
 }
 
 function createChat() {
   const chat = {
-    id: Date.now().toString(),
+    id: createId(),
     title: "Nouvelle conversation",
-    messages: []
+    messages: [],
+    updatedAt: Date.now()
   };
 
   chats.unshift(chat);
   currentChatId = chat.id;
   saveChats();
-  renderMessages();
   renderHistory();
+  renderMessages();
+  elements.messageInput?.focus();
+  closeSidebar();
 }
 
-function addMessage(role, content, image = null) {
-  const chat = currentChat();
-  if (!chat) return;
-
-  chat.messages.push({ role, content, image });
-
-  if (role === "user" && chat.messages.length === 1) {
-    chat.title = content.slice(0, 35) || "Image";
-  }
-
-  saveChats();
+function openChat(id) {
+  if (!chats.some(chat => chat.id === id)) return;
+  currentChatId = id;
   renderMessages();
   renderHistory();
-}
-
-/* AFFICHAGE */
-
-function renderMessages() {
-  if (!messages) return;
-
-  messages.innerHTML = "";
-
-  const chat = currentChat();
-
-  if (!chat || chat.messages.length === 0) {
-    const welcome = document.createElement("p");
-    welcome.className = "welcome-text";
-    welcome.textContent =
-      "Bonjour ! Je suis SOPHIA. Comment puis-je t'aider ?";
-    messages.appendChild(welcome);
-    return;
-  }
-
-  chat.messages.forEach(message => {
-    const element = document.createElement("div");
-    element.className = "message " + message.role;
-
-    const text = document.createElement("div");
-    text.textContent = message.content;
-    element.appendChild(text);
-
-    if (message.image) {
-      const image = document.createElement("img");
-      image.src = message.image;
-      image.alt = "Image de conversation";
-      element.appendChild(image);
-    }
-
-    if (message.role === "assistant") {
-      const readButton = document.createElement("button");
-      readButton.type = "button";
-      readButton.textContent = "🔊 Écouter";
-      readButton.addEventListener("click", () => speak(message.content));
-      element.appendChild(readButton);
-    }
-
-    messages.appendChild(element);
-  });
-
-  messages.scrollTop = messages.scrollHeight;
+  closeSidebar();
 }
 
 function renderHistory() {
-  if (!historyElement) return;
+  if (!elements.history) return;
 
-  historyElement.innerHTML = "";
+  elements.history.replaceChildren();
 
   chats.forEach(chat => {
     const button = document.createElement("button");
+    button.className = "history-item";
+    button.textContent = chat.title || "Conversation";
     button.type = "button";
-    button.textContent = chat.title;
-    button.className =
-      chat.id === currentChatId ? "active" : "";
 
-    button.addEventListener("click", () => {
-      currentChatId = chat.id;
-      renderMessages();
-      renderHistory();
-    });
+    if (chat.id === currentChatId) {
+      button.classList.add("active");
+    }
 
-    historyElement.appendChild(button);
+    button.addEventListener("click", () => openChat(chat.id));
+    elements.history.appendChild(button);
   });
 }
 
-/* NETTOYAGE DU TEXTE POUR LA VOIX */
+function renderMessages() {
+  if (!elements.messages) return;
 
-function cleanTextForSpeech(text) {
-  return String(text)
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
-    .replace(/^\s{0,3}#{1,6}\s*/gm, "")
-    .replace(/\*\*(.*?)\*\*/g, "$1")
-    .replace(/__(.*?)__/g, "$1")
-    .replace(/\*(.*?)\*/g, "$1")
-    .replace(/_(.*?)_/g, "$1")
-    .replace(/~~(.*?)~~/g, "$1")
-    .replace(/^\s*[-*+]\s+/gm, "")
-    .replace(/^\s*\d+\.\s+/gm, "")
-    .replace(/[*_~`#]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
+  const chat = getCurrentChat();
+  elements.messages.replaceChildren();
 
-/* VOIX NATURELLE */
-
-function chooseVoice(language = "fr") {
-  if (!("speechSynthesis" in window)) return null;
-
-  const voices = speechSynthesis.getVoices();
-
-  const matching = voices.filter(voice =>
-    voice.lang.toLowerCase().startsWith(language.toLowerCase())
-  );
-
-  return matching.find(voice =>
-    /female|femme|amelie|audrey|denise|marie|samantha/i.test(voice.name)
-  ) || matching[0] || null;
-}
-
-function detectLanguage(text) {
-  const value = text.toLowerCase();
-
-  if (/\b(hello|good morning|thank you|how are you)\b/.test(value)) {
-    return "en";
-  }
-
-  if (/\b(bonjou|mèsi|kijan|mwen|oubyen)\b/.test(value)) {
-    return "ht";
-  }
-
-  return "fr";
-}
-
-function speak(text) {
-  if (!("speechSynthesis" in window)) {
-    alert("La lecture vocale n'est pas disponible dans ce navigateur.");
+  if (!chat || chat.messages.length === 0) {
+    if (elements.welcome) elements.welcome.style.display = "block";
     return;
   }
 
-  const cleanText = cleanTextForSpeech(text);
+  if (elements.welcome) elements.welcome.style.display = "none";
 
-  if (!cleanText) return;
+  chat.messages.forEach(message => {
+    const item = document.createElement("div");
+    item.className = `message ${message.role === "user" ? "user-message" : "assistant-message"}`;
 
-  speechSynthesis.cancel();
+    const label = document.createElement("div");
+    label.className = "message-label";
+    label.textContent = message.role === "user" ? "Vous" : "SOPHIA";
+    item.appendChild(label);
 
-  const language = detectLanguage(cleanText);
-  const utterance = new SpeechSynthesisUtterance(cleanText);
+    if (message.content) {
+      const content = document.createElement("div");
+      content.className = "message-content";
+      content.textContent = message.content;
+      item.appendChild(content);
+    }
 
-  utterance.lang =
-    language === "en" ? "en-US" : "fr-FR";
+    if (message.image) {
+      const img = document.createElement("img");
+      img.src = message.image;
+      img.alt = "Image dans la conversation";
+      img.className = "message-image";
+      item.appendChild(img);
+    }
 
-  utterance.rate = 0.95;
-  utterance.pitch = 1.08;
-  utterance.volume = 1;
+    elements.messages.appendChild(item);
+  });
 
-  const voice = chooseVoice(
-    language === "en" ? "en" : "fr"
-  );
-
-  if (voice) utterance.voice = voice;
-
-  speechSynthesis.speak(utterance);
+  elements.messages.scrollTop = elements.messages.scrollHeight;
 }
 
-if ("speechSynthesis" in window) {
-  speechSynthesis.onvoiceschanged = () => {
-    speechSynthesis.getVoices();
-  };
+function addMessage(role, content, image = null) {
+  const chat = getCurrentChat();
+  if (!chat) return;
+
+  chat.messages.push({ role, content, image });
+  chat.updatedAt = Date.now();
+
+  if (chat.messages.length === 1 && role === "user") {
+    chat.title = content.slice(0, 38) || "Image";
+  }
+
+  chats.sort((a, b) => b.updatedAt - a.updatedAt);
+  saveChats();
+  renderHistory();
+  renderMessages();
 }
 
-/* ENVOI DES MESSAGES */
+function showNotice(message) {
+  let notice = $("sophiaNotice");
+
+  if (!notice) {
+    notice = document.createElement("div");
+    notice.id = "sophiaNotice";
+    notice.className = "sophia-notice";
+    document.body.appendChild(notice);
+  }
+
+  notice.textContent = message;
+  notice.style.display = "block";
+
+  setTimeout(() => {
+    notice.style.display = "none";
+  }, 3500);
+}
+
+function showTyping(show) {
+  let typing = $("typingIndicator");
+
+  if (show) {
+    if (!typing) {
+      typing = document.createElement("div");
+      typing.id = "typingIndicator";
+      typing.className = "typing-indicator";
+      typing.textContent = "SOPHIA réfléchit...";
+      elements.messages?.appendChild(typing);
+    }
+  } else {
+    typing?.remove();
+  }
+
+  if (elements.messages) {
+    elements.messages.scrollTop = elements.messages.scrollHeight;
+  }
+}
+
+function extractReply(data) {
+  if (typeof data === "string") return data;
+  return data?.response ||
+    data?.result?.response ||
+    data?.output?.[0]?.content?.[0]?.text ||
+    data?.choices?.[0]?.message?.content ||
+    "Je n'ai pas reçu de réponse. Réessaie.";
+}
 
 async function sendMessage(text) {
-  if (busy) return;
+  if (isWaiting) return;
 
-  const prompt = text.trim();
+  const message = text.trim();
+  if (!message && !selectedImage) return;
 
-  if (!prompt && !selectedImage) return;
-
-  if (!currentChat()) createChat();
+  if (!currentChatId) createChat();
 
   const image = selectedImage;
   selectedImage = null;
+  clearImagePreview();
 
-  addMessage("user", prompt || "Analyse cette image.", image);
+  addMessage("user", message, image);
 
-  if (input) input.value = "";
-
-  busy = true;
-  if (sendButton) sendButton.disabled = true;
+  isWaiting = true;
+  if (elements.sendButton) elements.sendButton.disabled = true;
+  showTyping(true);
 
   try {
-    const chat = currentChat();
+    const chat = getCurrentChat();
 
-    const response = await fetch(API_URL + "/api/chat", {
+    const messages = chat.messages
+      .filter(item => item.role === "user" || item.role === "assistant")
+      .map(item => ({
+        role: item.role,
+        content: item.content || "Décris cette image."
+      }));
+
+    const response = await fetch(`${API_URL}/api/chat`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        messages: chat.messages
-          .filter(message =>
-            message.role === "user" ||
-            message.role === "assistant"
-          )
-          .map(message => ({
-            role: message.role,
-            content: message.content
-          })),
-        image: image
+        messages,
+        image: image || null
       })
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Erreur du serveur.");
+      throw new Error(data.error || data.message || `Erreur serveur (${response.status})`);
     }
 
-    const answer =
-      data.answer || data.response || data.reply;
+    const reply = extractReply(data);
+    addMessage("assistant", reply);
 
-    if (!answer) {
-      throw new Error("SOPHIA n'a reçu aucune réponse.");
-    }
-
-    addMessage("assistant", answer);
-    speak(answer);
+    if (settings.speech) speak(reply);
 
   } catch (error) {
-    addMessage("assistant", "Erreur : " + error.message);
-
+    console.error(error);
+    addMessage(
+      "assistant",
+      "Je rencontre un problème de connexion avec mon serveur. Vérifie ta connexion Internet et réessaie."
+    );
+    showNotice(error.message || "Erreur de connexion.");
   } finally {
-    busy = false;
-
-    if (sendButton) sendButton.disabled = false;
-    if (input) input.focus();
+    isWaiting = false;
+    showTyping(false);
+    if (elements.sendButton) elements.sendButton.disabled = false;
+    elements.messageInput?.focus();
   }
 }
 
-/* FORMULAIRE */
+elements.chatForm?.addEventListener("submit", event => {
+  event.preventDefault();
+  const text = elements.messageInput?.value || "";
+  if (!text.trim() && !selectedImage) return;
 
-if (form) {
-  form.addEventListener("submit", event => {
+  if (elements.messageInput) elements.messageInput.value = "";
+  sendMessage(text);
+});
+
+elements.messageInput?.addEventListener("keydown", event => {
+  if (
+    event.key === "Enter" &&
+    !event.shiftKey &&
+    settings.enterToSend
+  ) {
     event.preventDefault();
-    sendMessage(input ? input.value : "");
-  });
+    elements.chatForm?.requestSubmit();
+  }
+});
+
+function showImagePreview(dataUrl) {
+  selectedImage = dataUrl;
+
+  if (elements.previewImage) elements.previewImage.src = dataUrl;
+  if (elements.imagePreview) elements.imagePreview.style.display = "flex";
 }
 
-/* MICROPHONE */
+function clearImagePreview() {
+  selectedImage = null;
+  if (elements.previewImage) elements.previewImage.src = "";
+  if (elements.imagePreview) elements.imagePreview.style.display = "none";
+  if (elements.fileInput) elements.fileInput.value = "";
+}
 
-const SpeechRecognition =
-  window.SpeechRecognition ||
-  window.webkitSpeechRecognition;
+elements.attachButton?.addEventListener("click", () => {
+  elements.fileInput?.click();
+});
 
-let recognition = null;
-let listening = false;
+elements.fileInput?.addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
 
-if (voiceButton && SpeechRecognition) {
+  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+    showNotice("Choisis une image PNG, JPG ou WEBP.");
+    return;
+  }
+
+  if (file.size > 3 * 1024 * 1024) {
+    showNotice("L'image doit faire moins de 3 Mo.");
+    return;
+  }
+
+  const reader = new FileReader();
+
+  reader.onload = () => showImagePreview(reader.result);
+  reader.onerror = () => showNotice("Impossible de lire cette image.");
+  reader.readAsDataURL(file);
+});
+
+elements.removeImageButton?.addEventListener("click", clearImagePreview);
+
+function getSpeechLanguage() {
+  const selected = elements.languageSelect?.value || "fr";
+  const languages = {
+    fr: "fr-FR",
+    en: "en-US",
+    ht: "fr-FR"
+  };
+  return languages[selected] || selected;
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window) || !settings.speech) return;
+
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = getSpeechLanguage();
+
+  const voices = window.speechSynthesis.getVoices();
+  const preferred = settings.voice;
+
+  if (preferred !== "auto") {
+    const voice = voices.find(item => item.name === preferred);
+    if (voice) utterance.voice = voice;
+  } else {
+    const voice = voices.find(item =>
+      item.lang.toLowerCase().startsWith(
+        (elements.languageSelect?.value || "fr").toLowerCase()
+      ) && /female|femme|zira|samantha|google français/i.test(item.name)
+    );
+
+    if (voice) utterance.voice = voice;
+  }
+
+  window.speechSynthesis.speak(utterance);
+}
+
+elements.soundButton?.addEventListener("click", () => {
+  settings.speech = !settings.speech;
+  saveSettings();
+
+  if (!settings.speech) window.speechSynthesis?.cancel();
+
+  showNotice(settings.speech ? "Voix activée." : "Voix désactivée.");
+});
+
+function setupVoiceRecognition() {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    elements.voiceButton?.addEventListener("click", () => {
+      showNotice("La reconnaissance vocale n'est pas disponible dans ce navigateur.");
+    });
+    return;
+  }
+
   recognition = new SpeechRecognition();
-
-  recognition.lang = "fr-FR";
   recognition.continuous = false;
   recognition.interimResults = false;
 
-  voiceButton.addEventListener("click", () => {
-    if (listening) {
+  recognition.onstart = () => {
+    isListening = true;
+    elements.voiceButton?.classList.add("listening");
+    showNotice("Je vous écoute...");
+  };
+
+  recognition.onresult = event => {
+    const transcript = event.results[0][0].transcript;
+    if (elements.messageInput) {
+      elements.messageInput.value =
+        `${elements.messageInput.value} ${transcript}`.trim();
+    }
+  };
+
+  recognition.onerror = () => showNotice("Micro indisponible ou autorisation refusée.");
+
+  recognition.onend = () => {
+    isListening = false;
+    elements.voiceButton?.classList.remove("listening");
+  };
+
+  elements.voiceButton?.addEventListener("click", () => {
+    if (isListening) {
       recognition.stop();
       return;
     }
 
+    recognition.lang = getSpeechLanguage();
+
     try {
       recognition.start();
-    } catch (error) {
-      console.error("Microphone :", error);
+    } catch {
+      showNotice("Le microphone est déjà en cours d'utilisation.");
     }
   });
-
-  recognition.onstart = () => {
-    listening = true;
-    voiceButton.textContent = "🔵";
-  };
-
-  recognition.onresult = event => {
-    const transcript =
-      event.results[0][0].transcript;
-
-    if (input) {
-      input.value = transcript;
-      input.focus();
-    }
-  };
-
-  recognition.onerror = event => {
-    console.error("Erreur microphone :", event.error);
-  };
-
-  recognition.onend = () => {
-    listening = false;
-    voiceButton.textContent = "🎙️";
-  };
-
-} else if (voiceButton) {
-  voiceButton.disabled = true;
-  voiceButton.title = "Reconnaissance vocale non disponible";
 }
 
-/* NOUVELLE CONVERSATION */
+setupVoiceRecognition();
 
-if (newChatButton) {
-  newChatButton.addEventListener("click", createChat);
+function openModal(modal) {
+  if (modal) modal.style.display = "flex";
 }
 
-/* AJOUT D'IMAGE */
-
-if (attachButton) {
-  attachButton.addEventListener("click", () => {
-    const picker = document.createElement("input");
-
-    picker.type = "file";
-    picker.accept = "image/png,image/jpeg,image/webp";
-
-    picker.onchange = () => {
-      const file = picker.files[0];
-
-      if (!file) return;
-
-      if (file.size > 3 * 1024 * 1024) {
-        alert("Image trop volumineuse : maximum 3 Mo.");
-        return;
-      }
-
-      const reader = new FileReader();
-
-      reader.onload = () => {
-        selectedImage = reader.result;
-
-        if (input) {
-          input.placeholder =
-            "Image prête. Pose ta question...";
-          input.focus();
-        }
-      };
-
-      reader.readAsDataURL(file);
-    };
-
-    picker.click();
-  });
+function closeModal(modal) {
+  if (modal) modal.style.display = "none";
 }
 
-/* CRÉATION D'IMAGE */
+elements.settingsButton?.addEventListener("click", () => {
+  openModal(elements.settingsModal);
+});
 
-if (imageButton) {
-  imageButton.addEventListener("click", async () => {
-    const prompt = window.prompt(
-      "Décris l'image que SOPHIA doit créer :"
-    );
+elements.closeSettings?.addEventListener("click", () => {
+  closeModal(elements.settingsModal);
+});
 
-    if (!prompt || !prompt.trim()) return;
+elements.saveSettings?.addEventListener("click", () => {
+  settings.theme = elements.themeSelect?.value || "dark";
+  settings.fontSize = elements.fontSizeSelect?.value || "medium";
+  settings.voice = elements.voiceSelect?.value || "auto";
+  settings.speech = elements.speechToggle?.checked ?? true;
+  settings.enterToSend = elements.enterToSend?.checked ?? true;
 
-    if (!currentChat()) createChat();
+  applySettings();
+  saveSettings();
+  closeModal(elements.settingsModal);
+  showNotice("Paramètres enregistrés.");
+});
 
-    addMessage("user", "Crée une image : " + prompt);
+function applySettings() {
+  document.body.classList.toggle("light-theme", settings.theme === "light");
 
-    imageButton.disabled = true;
+  document.body.classList.remove(
+    "font-small",
+    "font-medium",
+    "font-large"
+  );
 
-    try {
-      const response = await fetch(
-        API_URL + "/api/images/generate",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({ prompt })
-        }
-      );
+  document.body.classList.add(`font-${settings.fontSize}`);
 
-      const data = await response.json();
+  if (elements.themeSelect) elements.themeSelect.value = settings.theme;
+  if (elements.fontSizeSelect) elements.fontSizeSelect.value = settings.fontSize;
+  if (elements.voiceSelect) elements.voiceSelect.value = settings.voice;
+  if (elements.speechToggle) elements.speechToggle.checked = settings.speech;
+  if (elements.enterToSend) elements.enterToSend.checked = settings.enterToSend;
+}
 
-      if (!response.ok) {
-        throw new Error(data.error || "Création impossible.");
-      }
+elements.darkModeButton?.addEventListener("click", () => {
+  settings.theme = settings.theme === "dark" ? "light" : "dark";
+  applySettings();
+  saveSettings();
+});
 
-      if (!data.image) {
-        throw new Error("Aucune image reçue.");
-      }
+applySettings();
 
-      const chat = currentChat();
+elements.searchChats?.addEventListener("click", () => {
+  openModal(elements.searchModal);
+  elements.searchInput?.focus();
+});
 
-      chat.messages.push({
-        role: "assistant",
-        content: "Voici ton image.",
-        image: data.image
+elements.closeSearch?.addEventListener("click", () => {
+  closeModal(elements.searchModal);
+});
+
+elements.searchInput?.addEventListener("input", () => {
+  const query = elements.searchInput.value.toLowerCase().trim();
+  if (!elements.searchResults) return;
+
+  elements.searchResults.replaceChildren();
+
+  chats
+    .filter(chat =>
+      chat.title.toLowerCase().includes(query) ||
+      chat.messages.some(message =>
+        (message.content || "").toLowerCase().includes(query)
+      )
+    )
+    .forEach(chat => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "search-result";
+      button.textContent = chat.title;
+      button.addEventListener("click", () => {
+        openChat(chat.id);
+        closeModal(elements.searchModal);
       });
+      elements.searchResults.appendChild(button);
+    });
+});
 
-      saveChats();
-      renderMessages();
+async function generateImage() {
+  const prompt = window.prompt("Décris l'image que tu souhaites créer :");
+  if (!prompt?.trim()) return;
 
-    } catch (error) {
-      addMessage("assistant", "Erreur : " + error.message);
+  if (!currentChatId) createChat();
 
-    } finally {
-      imageButton.disabled = false;
+  addMessage("user", `Créer une image : ${prompt}`);
+
+  isWaiting = true;
+  showTyping(true);
+
+  try {
+    const response = await fetch(`${API_URL}/api/images/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || `Erreur image (${response.status})`);
     }
+
+    const image = data.image || data.url || data.result?.image;
+
+    if (!image) {
+      throw new Error("Le serveur n'a pas retourné d'image.");
+    }
+
+    addMessage("assistant", "Voici l'image créée par SOPHIA.", image);
+
+  } catch (error) {
+    console.error(error);
+    addMessage("assistant", "Je n'ai pas pu créer l'image. Vérifie le service d'image et réessaie.");
+    showNotice(error.message || "Erreur de génération.");
+  } finally {
+    isWaiting = false;
+    showTyping(false);
+  }
+}
+
+elements.imageButton?.addEventListener("click", generateImage);
+elements.createImageButton?.addEventListener("click", generateImage);
+
+elements.webButton?.addEventListener("click", () => {
+  const query = window.prompt("Que souhaites-tu rechercher sur Internet ?");
+  if (query?.trim()) {
+    window.open(
+      "https://www.google.com/search?q=" + encodeURIComponent(query),
+      "_blank",
+      "noopener"
+    );
+  }
+});
+
+elements.libraryButton?.addEventListener("click", () => {
+  showNotice("Ta bibliothèque de fichiers sera ajoutée dans une prochaine version.");
+});
+
+elements.discoverButton?.addEventListener("click", () => {
+  showNotice("Découvre les fonctions de SOPHIA avec les boutons de l'écran.");
+});
+
+elements.helpButton?.addEventListener("click", () => {
+  showNotice("Écris ta question dans la zone de discussion pour parler à SOPHIA.");
+});
+
+elements.profileButton?.addEventListener("click", () => {
+  showNotice("Profil SOPHIA : mode personnel.");
+});
+
+elements.profileTop?.addEventListener("click", () => {
+  showNotice("Tu utilises SOPHIA.");
+});
+
+function closeSidebar() {
+  elements.sidebar?.classList.remove("open");
+}
+
+elements.menuButton?.addEventListener("click", () => {
+  elements.sidebar?.classList.toggle("open");
+});
+
+elements.newChat?.addEventListener("click", createChat);
+elements.newChatButton?.addEventListener("click", createChat);
+
+document.querySelectorAll("[data-prompt]").forEach(button => {
+  button.addEventListener("click", () => {
+    const prompt = button.dataset.prompt;
+    if (prompt) sendMessage(prompt);
   });
-}
+});
 
-/* INITIALISATION */
+document.querySelectorAll(".modal").forEach(modal => {
+  modal.addEventListener("click", event => {
+    if (event.target === modal) closeModal(modal);
+  });
+});
 
-if (!currentChat()) {
-  createChat();
-} else {
+renderHistory();
+
+if (chats.length > 0) {
+  currentChatId = chats[0].id;
   renderMessages();
-  renderHistory();
+} else {
+  createChat();
 }
 
-console.log("SOPHIA AI prête.");
+if ("speechSynthesis" in window) {
+  window.speechSynthesis.onvoiceschanged = () => {};
+}
+
+console.log("SOPHIA est prête.");
