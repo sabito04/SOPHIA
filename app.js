@@ -1,394 +1,350 @@
-"use strict";
-
-/* =================================
-   SOPHIA AI - CONFIGURATION
-================================= */
-
 const API_URL = "https://sophia-ai.jnyvenermacenat.workers.dev";
-
 const STORAGE_KEY = "sophia_chats";
 const SETTINGS_KEY = "sophia_settings";
 
 const $ = id => document.getElementById(id);
 
-const state = {
-  chats: loadJSON(STORAGE_KEY, []),
-  settings: loadJSON(SETTINGS_KEY, {
-    language: "fr",
-    theme: "dark",
-    speech: true,
-    voice: "",
-    enterToSend: true
-  }),
-  currentChat: null,
-  selectedImage: null,
-  cameraStream: null,
-  busy: false
+const el = {
+  sidebar:$("sidebar"), history:$("history"), messages:$("messages"),
+  welcome:$("welcome"), form:$("chatForm"), input:$("messageInput"),
+  file:$("fileInput"), camera:$("cameraInput"), preview:$("imagePreview"),
+  settings:$("settingsModal"), search:$("searchModal")
 };
 
-function loadJSON(key, fallback) {
-  try {
-    return JSON.parse(localStorage.getItem(key)) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
+let chats = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+let currentChat = null;
+let selectedImage = null;
+let busy = false;
+let settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}");
+let voices = [];
 
 function saveChats() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.chats));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
 }
 
 function saveSettings() {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
 
-/* =================================
-   INITIALISATION
-================================= */
-
-document.addEventListener("DOMContentLoaded", () => {
-  initializeChat();
-  initializeSettings();
-  initializeButtons();
-  initializePhotos();
-  initializeVoice();
-  renderHistory();
-});
-
-/* =================================
-   CHAT
-================================= */
-
-function initializeChat() {
-  const form = $("chatForm");
-  const input = $("messageInput");
-
-  if (!form || !input) return;
-
-  form.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const message = input.value.trim();
-
-    if (!message || state.busy) return;
-
-    input.value = "";
-    input.style.height = "auto";
-
-    await sendMessage(message);
-  });
-
-  input.addEventListener("keydown", event => {
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      state.settings.enterToSend
-    ) {
-      event.preventDefault();
-      form.requestSubmit();
-    }
-  });
-
-  input.addEventListener("input", () => {
-    input.style.height = "auto";
-    input.style.height = Math.min(input.scrollHeight, 180) + "px";
-  });
-
-  createNewChat();
-}
-
-function createNewChat() {
-  state.currentChat = {
-    id: Date.now().toString(),
-    title: "Nouvelle conversation",
-    messages: [],
-    date: Date.now()
+function newChat() {
+  currentChat = {
+    id:Date.now(),
+    title:"Nouvelle conversation",
+    messages:[]
   };
-
-  state.chats.unshift(state.currentChat);
+  chats.unshift(currentChat);
   saveChats();
+  renderHistory();
+  renderMessages();
+}
 
-  const messages = $("messages");
-  if (messages) messages.innerHTML = "";
-
-  showWelcome(true);
+function openChat(id) {
+  currentChat = chats.find(c => c.id === id);
+  renderMessages();
   renderHistory();
 }
 
-function showWelcome(show) {
-  const welcome = $("welcome");
-  if (welcome) welcome.style.display = show ? "" : "none";
+function renderHistory() {
+  el.history.innerHTML = "";
+  chats.forEach(chat => {
+    const item = document.createElement("div");
+    item.className = "history-item" + (currentChat?.id === chat.id ? " active" : "");
+    item.textContent = chat.title;
+    item.addEventListener("click", () => openChat(chat.id));
+    el.history.appendChild(item);
+  });
 }
 
-function addMessage(role, content, image = null) {
-  const container = $("messages");
-  if (!container) return null;
+function renderMessages() {
+  el.messages.innerHTML = "";
+  el.welcome.style.display = currentChat?.messages.length ? "none" : "block";
 
-  showWelcome(false);
+  if (!currentChat) return;
 
-  const message = document.createElement("div");
-  message.className = "message " + role;
+  currentChat.messages.forEach(message => {
+    addMessageToScreen(message.role, message.content, message.image, false);
+  });
+}
 
-  const bubble = document.createElement("div");
-  bubble.className = "message-content";
+function addMessageToScreen(role, content, image = null, addActions = true) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "message " + role;
 
-  const text = document.createElement("div");
-  text.textContent = content || "";
-  bubble.appendChild(text);
+  const avatar = document.createElement("div");
+  avatar.className = "avatar";
+  avatar.textContent = role === "user" ? "Y" : "S";
+
+  const body = document.createElement("div");
+  body.className = "message-content";
+  body.textContent = content || "";
 
   if (image) {
     const img = document.createElement("img");
     img.src = image;
-    img.alt = "Image de SOPHIA";
-    img.style.maxWidth = "100%";
-    img.style.borderRadius = "12px";
-    img.style.marginTop = "10px";
-    bubble.appendChild(img);
+    img.alt = "Image jointe";
+    body.appendChild(img);
   }
 
-  message.appendChild(bubble);
-  container.appendChild(message);
+  if (role === "assistant" && addActions) {
+    const actions = document.createElement("div");
+    actions.className = "message-actions";
 
-  container.scrollTop = container.scrollHeight;
+    const copy = document.createElement("button");
+    copy.textContent = "Copier";
+    copy.addEventListener("click", () => {
+      navigator.clipboard?.writeText(content || "");
+      copy.textContent = "Copié";
+    });
 
-  return message;
-}
+    const speak = document.createElement("button");
+    speak.textContent = "Lire";
+    speak.addEventListener("click", () => speakText(content || ""));
 
-function setLoading(loading) {
-  state.busy = loading;
-
-  const button = $("sendButton");
-  if (button) button.disabled = loading;
-}
-
-async function sendMessage(message) {
-  setLoading(true);
-
-  addMessage("user", message);
-
-  state.currentChat.messages.push({
-    role: "user",
-    content: message
-  });
-
-  if (state.currentChat.messages.length === 1) {
-    state.currentChat.title = message.slice(0, 35);
+    actions.append(copy, speak);
+    body.appendChild(actions);
   }
 
-  const loading = addMessage("assistant", "SOPHIA réfléchit...");
+  wrapper.append(avatar, body);
+  el.messages.appendChild(wrapper);
+  el.messages.scrollTop = el.messages.scrollHeight;
+  el.messages.parentElement.scrollTop = el.messages.parentElement.scrollHeight;
+}
+
+function addMessage(role, content, image = null) {
+  const message = {role, content, image};
+  currentChat.messages.push(message);
+
+  if (currentChat.messages.length === 1) {
+    currentChat.title = (content || "Image").slice(0, 35);
+  }
+
+  saveChats();
+  renderHistory();
+  el.welcome.style.display = "none";
+  addMessageToScreen(role, content, image);
+}
+
+function showTyping() {
+  const node = document.createElement("div");
+  node.className = "message";
+  node.id = "typing";
+  node.innerHTML = '<div class="avatar">S</div><div class="message-content">SOPHIA réfléchit...</div>';
+  el.messages.appendChild(node);
+  el.messages.parentElement.scrollTop = el.messages.parentElement.scrollHeight;
+}
+
+function removeTyping() {
+  $("typing")?.remove();
+}
+
+async function sendMessage(text = null) {
+  if (busy) return;
+
+  const content = (text ?? el.input.value).trim();
+  if (!content && !selectedImage) return;
+
+  if (!currentChat) newChat();
+
+  const image = selectedImage;
+  const imageForAPI = image;
+
+  addMessage("user", content, image);
+  el.input.value = "";
+  selectedImage = null;
+  el.preview.innerHTML = "";
+
+  busy = true;
+  $("sendButton").disabled = true;
+  showTyping();
 
   try {
+    const history = currentChat.messages
+      .filter(m => m.role === "user" || m.role === "assistant")
+      .slice(-20)
+      .map(m => ({
+        role:m.role,
+        content:m.content || (m.image ? "L'utilisateur a envoyé une image." : "")
+      }));
+
+    if (imageForAPI) {
+      history[history.length - 1].content +=
+        "\nL'utilisateur a également envoyé une image. Décris-la si tu peux.";
+    }
+
     const response = await fetch(API_URL + "/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        messages: state.currentChat.messages
-      })
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({messages:history})
+    });
+
+    if (!response.ok) throw new Error("Erreur serveur : " + response.status);
+
+    const data = await response.json();
+    const reply = data.reply || data.response ||
+      data.choices?.[0]?.message?.content;
+
+    if (!reply) throw new Error(data.error || "Le serveur n'a pas renvoyé de réponse.");
+
+    removeTyping();
+    addMessage("assistant", reply);
+
+    if (settings.speech !== false) speakText(reply);
+  } catch (error) {
+    removeTyping();
+    addMessage("assistant", "Je n'ai pas pu recevoir de réponse. Vérifie ta connexion et ton Worker Cloudflare. Détail : " + error.message);
+  } finally {
+    busy = false;
+    $("sendButton").disabled = false;
+    el.input.focus();
+  }
+}
+
+el.form.addEventListener("submit", event => {
+  event.preventDefault();
+  sendMessage();
+});
+
+el.input.addEventListener("input", () => {
+  el.input.style.height = "auto";
+  el.input.style.height = Math.min(el.input.scrollHeight, 160) + "px";
+});
+
+el.input.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey && settings.enterToSend !== false) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+$("newChat").addEventListener("click", newChat);
+$("menuButton").addEventListener("click", () => el.sidebar.classList.toggle("open"));
+$("closeSidebar").addEventListener("click", () => el.sidebar.classList.remove("open"));
+
+document.querySelectorAll(".suggestion").forEach(button => {
+  button.addEventListener("click", () => sendMessage(button.textContent));
+});
+
+// IMAGES
+
+function selectFile(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+
+  if (file.size > 8 * 1024 * 1024) {
+    alert("Choisis une image de moins de 8 Mo.");
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    selectedImage = reader.result;
+    el.preview.innerHTML = "";
+    const img = document.createElement("img");
+    img.src = selectedImage;
+    const remove = document.createElement("button");
+    remove.textContent = "×";
+    remove.onclick = () => {
+      selectedImage = null;
+      el.preview.innerHTML = "";
+    };
+    el.preview.append(img, remove);
+  };
+  reader.readAsDataURL(file);
+}
+
+el.file.addEventListener("change", () => selectFile(el.file.files[0]));
+el.camera.addEventListener("change", () => selectFile(el.camera.files[0]));
+
+$("attachButton").addEventListener("click", () => el.file.click());
+$("galleryButton").addEventListener("click", () => el.file.click());
+$("cameraButton").addEventListener("click", () => el.camera.click());
+
+async function generateImage() {
+  const description = window.prompt("Décris l'image que tu veux créer :");
+  if (!description?.trim()) return;
+
+  try {
+    $("imageButton").disabled = true;
+    const response = await fetch(API_URL + "/api/images/generate", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({prompt:description})
     });
 
     const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Génération impossible.");
 
-    if (!response.ok || !data.success) {
-      throw new Error(data.error || "Erreur de connexion.");
-    }
+    const imageData = data.image || data.url || data.result?.image;
+    if (!imageData) throw new Error("Aucune image reçue du serveur.");
 
-    const reply =
-      data.reply ||
-      data.response ||
-      data.choices?.[0]?.message?.content;
+    const src = imageData.startsWith("data:") || imageData.startsWith("http")
+      ? imageData : "data:image/png;base64," + imageData;
 
-    if (!reply) {
-      throw new Error("SOPHIA n'a pas envoyé de réponse.");
-    }
-
-    if (loading) loading.remove();
-
-    addMessage("assistant", reply);
-
-    state.currentChat.messages.push({
-      role: "assistant",
-      content: reply
-    });
-
-    saveChats();
-    renderHistory();
-
-    speak(reply);
-
+    addMessage("assistant", "Voici l'image créée par SOPHIA :");
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "Image créée par SOPHIA";
+    el.messages.lastElementChild.querySelector(".message-content").appendChild(img);
   } catch (error) {
-    if (loading) loading.remove();
-
-    addMessage(
-      "assistant",
-      "Je rencontre un problème : " + error.message
-    );
-
+    alert("Erreur : " + error.message);
   } finally {
-    setLoading(false);
+    $("imageButton").disabled = false;
   }
 }
 
-/* =================================
-   HISTORIQUE
-================================= */
+async function editImage() {
+  if (!selectedImage) {
+    alert("Choisis d'abord une photo dans la galerie ou avec la caméra.");
+    return;
+  }
 
-function renderHistory() {
-  const history = $("history");
-  if (!history) return;
+  const description = window.prompt("Comment veux-tu modifier cette photo ?");
+  if (!description?.trim()) return;
 
-  history.innerHTML = "";
+  try {
+    $("editImageButton").disabled = true;
 
-  state.chats.forEach(chat => {
-    const item = document.createElement("button");
+    const blob = await (await fetch(selectedImage)).blob();
+    const form = new FormData();
+    form.append("prompt", description);
+    form.append("input_image_0", blob, "photo.png");
 
-    item.type = "button";
-    item.className = "history-item";
-    item.textContent = chat.title || "Conversation";
-
-    item.addEventListener("click", () => {
-      openChat(chat.id);
+    const response = await fetch(API_URL + "/api/images/edit", {
+      method:"POST",
+      body:form
     });
 
-    history.appendChild(item);
-  });
-}
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Modification impossible.");
 
-function openChat(id) {
-  const chat = state.chats.find(item => item.id === id);
-  if (!chat) return;
+    const imageData = data.image || data.url;
+    if (!imageData) throw new Error("Aucune image reçue.");
 
-  state.currentChat = chat;
+    const src = imageData.startsWith("data:") || imageData.startsWith("http")
+      ? imageData : "data:image/png;base64," + imageData;
 
-  const container = $("messages");
-  if (!container) return;
-
-  container.innerHTML = "";
-  showWelcome(chat.messages.length === 0);
-
-  chat.messages.forEach(message => {
-    addMessage(message.role, message.content);
-  });
-}
-
-/* =================================
-   PARAMÈTRES
-================================= */
-
-function initializeSettings() {
-  const language = $("languageSelect");
-  const theme = $("themeSelect");
-  const speech = $("speechToggle");
-  const enter = $("enterToSend");
-  const voice = $("voiceSelect");
-
-  if (language) language.value = state.settings.language;
-  if (theme) theme.value = state.settings.theme;
-  if (speech) speech.checked = state.settings.speech;
-  if (enter) enter.checked = state.settings.enterToSend;
-  if (voice) voice.value = state.settings.voice || "";
-
-  applyTheme();
-  populateVoices();
-}
-
-function applyTheme() {
-  document.documentElement.dataset.theme =
-    state.settings.theme || "dark";
-}
-
-function initializeButtons() {
-  onClick("newChatButton", createNewChat);
-  onClick("newChat", createNewChat);
-
-  onClick("settingsButton", () => {
-    const modal = $("settingsModal");
-    if (modal) modal.style.display = "flex";
-  });
-
-  onClick("closeSettings", () => {
-    const modal = $("settingsModal");
-    if (modal) modal.style.display = "none";
-  });
-
-  onClick("saveSettings", saveSettingsFromUI);
-
-  onClick("menuButton", () => {
-    $("sidebar")?.classList.toggle("open");
-  });
-
-  onClick("darkModeButton", () => {
-    state.settings.theme =
-      state.settings.theme === "dark" ? "light" : "dark";
-
-    applyTheme();
-    saveSettings();
-  });
-
-  onClick("searchChats", () => {
-    const modal = $("searchModal");
-    if (modal) modal.style.display = "flex";
-  });
-
-  onClick("closeSearch", () => {
-    const modal = $("searchModal");
-    if (modal) modal.style.display = "none";
-  });
-
-  onClick("removeImageButton", clearSelectedImage);
-  onClick("attachButton", () => $("fileInput")?.click());
-  onClick("imageButton", openImageMenu);
-  onClick("voiceButton", startRecognition);
-
-  const search = $("searchInput");
-
-  if (search) {
-    search.addEventListener("input", () => {
-      const term = search.value.toLowerCase();
-
-      document.querySelectorAll(".history-item").forEach(item => {
-        item.style.display =
-          item.textContent.toLowerCase().includes(term)
-            ? ""
-            : "none";
-      });
-    });
+    addMessage("assistant", "Voici la photo modifiée :");
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "Photo modifiée";
+    el.messages.lastElementChild.querySelector(".message-content").appendChild(img);
+    selectedImage = null;
+    el.preview.innerHTML = "";
+  } catch (error) {
+    alert("Erreur : " + error.message);
+  } finally {
+    $("editImageButton").disabled = false;
   }
 }
 
-function onClick(id, callback) {
-  const element = $(id);
-  if (element) element.addEventListener("click", callback);
-}
+$("imageButton").addEventListener("click", generateImage);
+$("editImageButton").addEventListener("click", editImage);
 
-function saveSettingsFromUI() {
-  state.settings.language = $("languageSelect")?.value || "fr";
-  state.settings.theme = $("themeSelect")?.value || "dark";
-  state.settings.speech = $("speechToggle")?.checked ?? true;
-  state.settings.enterToSend = $("enterToSend")?.checked ?? true;
-  state.settings.voice = $("voiceSelect")?.value || "";
+// VOIX
 
-  saveSettings();
-  applyTheme();
-
-  const modal = $("settingsModal");
-  if (modal) modal.style.display = "none";
-}
-
-/* =================================
-   VOIX SOPHIA
-================================= */
-
-function populateVoices() {
-  if (!("speechSynthesis" in window)) return;
-
+function loadVoices() {
+  voices = speechSynthesis.getVoices();
   const select = $("voiceSelect");
-  if (!select) return;
-
-  const voices = speechSynthesis.getVoices();
-
-  select.innerHTML = '<option value="">Voix automatique</option>';
+  select.innerHTML = "";
 
   voices.forEach((voice, index) => {
     const option = document.createElement("option");
@@ -397,550 +353,132 @@ function populateVoices() {
     select.appendChild(option);
   });
 
-  select.value = state.settings.voice || "";
+  if (settings.voice) select.value = settings.voice;
 }
 
-function initializeVoice() {
-  if ("speechSynthesis" in window) {
-    speechSynthesis.onvoiceschanged = populateVoices;
-    populateVoices();
-  }
+if ("speechSynthesis" in window) {
+  loadVoices();
+  speechSynthesis.onvoiceschanged = loadVoices;
 }
 
-function cleanSpeechText(text) {
-  return text
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/https?:\/\/\S+/g, " ")
-    .replace(/[*_#`~]/g, " ")
-    .replace(/[{}\[\]<>]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function speak(text) {
-  if (!state.settings.speech) return;
-  if (!("speechSynthesis" in window)) return;
-
+function speakText(text) {
+  if (!("speechSynthesis" in window) || settings.speech === false) return;
   speechSynthesis.cancel();
 
-  const utterance = new SpeechSynthesisUtterance(
-    cleanSpeechText(text)
-  );
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = settings.language === "en" ? "en-US" :
+    settings.language === "ht" ? "fr-FR" : "fr-FR";
 
-  const voices = speechSynthesis.getVoices();
+  const voice = voices.find(v => v.name === settings.voice);
+  if (voice) utterance.voice = voice;
 
-  const selected = voices.find(
-    voice => voice.name === state.settings.voice
-  );
-
-  if (selected) {
-    utterance.voice = selected;
-  } else {
-    utterance.lang =
-      state.settings.language === "en"
-        ? "en-US"
-        : "fr-FR";
-  }
-
-  utterance.rate = 0.95;
+  utterance.rate = 1;
   utterance.pitch = 1.05;
-
   speechSynthesis.speak(utterance);
 }
 
-/* =================================
-   RECONNAISSANCE VOCALE
-================================= */
+$("soundButton").addEventListener("click", () => {
+  settings.speech = settings.speech === false;
+  saveSettings();
+  if (!settings.speech) speechSynthesis.cancel();
+  $("soundButton").textContent = settings.speech ? "🔊" : "🔇";
+});
 
-function startRecognition() {
-  const Recognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
+$("voiceButton").addEventListener("click", () => {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
   if (!Recognition) {
-    alert("La reconnaissance vocale n'est pas disponible.");
+    alert("La reconnaissance vocale n'est pas disponible dans ce navigateur.");
     return;
   }
 
   const recognition = new Recognition();
-
-  recognition.lang =
-    state.settings.language === "en"
-      ? "en-US"
-      : "fr-FR";
-
-  recognition.continuous = false;
+  recognition.lang = settings.language === "en" ? "en-US" :
+    settings.language === "ht" ? "fr-FR" : "fr-FR";
   recognition.interimResults = false;
 
   recognition.onresult = event => {
-    const text = event.results[0][0].transcript;
-    const input = $("messageInput");
-
-    if (input) {
-      input.value = text;
-      input.focus();
-    }
+    el.input.value = event.results[0][0].transcript;
+    el.input.focus();
   };
 
-  recognition.onerror = () => {
-    alert("Impossible de reconnaître la voix.");
-  };
-
+  recognition.onerror = () => alert("La reconnaissance vocale n'a pas fonctionné.");
   recognition.start();
+});
+
+// PARAMÈTRES
+
+function openModal(modal) {
+  modal.classList.add("open");
 }
 
-/* =================================
-   PHOTOS ET CAMÉRA
-================================= */
-
-function initializePhotos() {
-  const fileInput = $("fileInput");
-
-  if (fileInput) {
-    fileInput.accept = "image/*";
-    fileInput.addEventListener("change", event => {
-      const file = event.target.files?.[0];
-      if (file) selectImage(file);
-    });
-  }
-
-  const cameraInput = $("cameraInput");
-
-  if (cameraInput) {
-    cameraInput.addEventListener("change", event => {
-      const file = event.target.files?.[0];
-      if (file) selectImage(file);
-    });
-  }
-
-  createPhotoControls();
+function closeModal(modal) {
+  modal.classList.remove("open");
 }
 
-function createPhotoControls() {
-  const form = $("chatForm");
-  if (!form || $("sophiaPhotoControls")) return;
+$("settingsButton").addEventListener("click", () => {
+  $("themeSelect").value = settings.theme || "dark";
+  $("languageSelect").value = settings.language || "fr";
+  $("speechToggle").checked = settings.speech !== false;
+  $("enterToSend").checked = settings.enterToSend !== false;
+  $("voiceSelect").value = settings.voice || "";
+  openModal(el.settings);
+});
 
-  const controls = document.createElement("div");
-  controls.id = "sophiaPhotoControls";
-  controls.style.display = "flex";
-  controls.style.flexWrap = "wrap";
-  controls.style.gap = "8px";
-  controls.style.margin = "10px 0";
+$("closeSettings").addEventListener("click", () => closeModal(el.settings));
 
-  const gallery = makeButton("Galerie", () => {
-    $("fileInput")?.click();
-  });
+$("saveSettings").addEventListener("click", () => {
+  settings = {
+    theme:$("themeSelect").value,
+    language:$("languageSelect").value,
+    speech:$("speechToggle").checked,
+    enterToSend:$("enterToSend").checked,
+    voice:$("voiceSelect").value
+  };
 
-  const camera = makeButton("Caméra", openCamera);
+  document.body.classList.toggle("light", settings.theme === "light");
+  saveSettings();
+  closeModal(el.settings);
+});
 
-  const generate = makeButton("Créer une image", generateImage);
+if (settings.theme === "light") document.body.classList.add("light");
+$("soundButton").textContent = settings.speech === false ? "🔇" : "🔊";
 
-  const edit = makeButton("Modifier la photo", editImage);
+// RECHERCHE
 
-  controls.append(gallery, camera, generate, edit);
+$("searchChats").addEventListener("click", () => {
+  openModal(el.search);
+  $("searchInput").focus();
+});
 
-  form.parentNode.insertBefore(controls, form);
+$("closeSearch").addEventListener("click", () => closeModal(el.search));
 
-  if (!$("cameraInput")) {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.id = "cameraInput";
-    input.accept = "image/*";
-    input.capture = "environment";
-    input.hidden = true;
-    document.body.appendChild(input);
+$("searchInput").addEventListener("input", event => {
+  const query = event.target.value.toLowerCase();
+  const results = $("searchResults");
+  results.innerHTML = "";
 
-    input.addEventListener("change", event => {
-      const file = event.target.files?.[0];
-      if (file) selectImage(file);
-    });
-  }
-}
-
-function makeButton(label, callback) {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = label;
-  button.addEventListener("click", callback);
-  return button;
-}
-
-function selectImage(file) {
-  if (!file.type.startsWith("image/")) {
-    alert("Choisis un fichier image.");
-    return;
-  }
-
-  if (file.size > 10 * 1024 * 1024) {
-    alert("La photo doit faire moins de 10 Mo.");
-    return;
-  }
-
-  state.selectedImage = file;
-
-  const preview = $("imagePreview");
-  const previewImage = $("previewImage");
-
-  const url = URL.createObjectURL(file);
-
-  if (previewImage) previewImage.src = url;
-  if (preview) preview.style.display = "block";
-}
-
-function clearSelectedImage() {
-  state.selectedImage = null;
-
-  const preview = $("imagePreview");
-  const previewImage = $("previewImage");
-  const fileInput = $("fileInput");
-
-  if (previewImage) previewImage.removeAttribute("src");
-  if (preview) preview.style.display = "none";
-  if (fileInput) fileInput.value = "";
-}
-
-/* =================================
-   CAMÉRA EN DIRECT
-================================= */
-
-async function openCamera() {
-  if (!navigator.mediaDevices?.getUserMedia) {
-    $("cameraInput")?.click();
-    return;
-  }
-
-  try {
-    state.cameraStream =
-      await navigator.mediaDevices.getUserMedia({
-        video: {
-          facingMode: "environment"
-        },
-        audio: false
+  chats.filter(chat => chat.title.toLowerCase().includes(query))
+    .forEach(chat => {
+      const button = document.createElement("button");
+      button.className = "history-item";
+      button.textContent = chat.title;
+      button.addEventListener("click", () => {
+        openChat(chat.id);
+        closeModal(el.search);
       });
+      results.appendChild(button);
+    });
+});
 
-    showCameraWindow();
+// DÉMARRAGE
 
-  } catch (error) {
-    alert(
-      "Accès caméra impossible. Vérifie les autorisations du navigateur."
-    );
-  }
+if (chats.length) {
+  currentChat = chats[0];
+  renderHistory();
+  renderMessages();
+} else {
+  newChat();
 }
 
-function showCameraWindow() {
-  const modal = document.createElement("div");
-
-  modal.id = "sophiaCameraModal";
-  modal.style.cssText = `
-    position:fixed;
-    inset:0;
-    z-index:99999;
-    background:#050914;
-    display:flex;
-    flex-direction:column;
-    align-items:center;
-    justify-content:center;
-    padding:20px;
-    gap:15px;
-  `;
-
-  const video = document.createElement("video");
-  video.autoplay = true;
-  video.playsInline = true;
-  video.style.cssText =
-    "width:100%;max-width:500px;border-radius:16px;";
-
-  video.srcObject = state.cameraStream;
-
-  const capture = makeButton("Prendre la photo", captureCamera);
-
-  const close = makeButton("Fermer", closeCamera);
-
-  modal.append(video, capture, close);
-  document.body.appendChild(modal);
-
-  modal.video = video;
-}
-
-async function captureCamera() {
-  const modal = $("sophiaCameraModal");
-  const video = modal?.querySelector("video");
-
-  if (!video || !video.videoWidth) return;
-
-  const canvas = document.createElement("canvas");
-
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-
-  const context = canvas.getContext("2d");
-  context.drawImage(video, 0, 0);
-
-  const blob = await new Promise(resolve => {
-    canvas.toBlob(resolve, "image/jpeg", 0.88);
-  });
-
-  if (!blob) {
-    alert("Impossible de capturer la photo.");
-    return;
-  }
-
-  const file = new File(
-    [blob],
-    "sophia-camera.jpg",
-    { type: "image/jpeg" }
-  );
-
-  selectImage(file);
-  closeCamera();
-}
-
-function closeCamera() {
-  if (state.cameraStream) {
-    state.cameraStream.getTracks().forEach(track => track.stop());
-    state.cameraStream = null;
-  }
-
-  $("sophiaCameraModal")?.remove();
-}
-
-/* =================================
-   REDIMENSIONNER LES PHOTOS
-================================= */
-
-async function prepareImage(file) {
-  const bitmap = await createImageBitmap(file);
-
-  const maxSize = 512;
-
-  const ratio = Math.min(
-    1,
-    maxSize / bitmap.width,
-    maxSize / bitmap.height
-  );
-
-  const canvas = document.createElement("canvas");
-
-  canvas.width = Math.round(bitmap.width * ratio);
-  canvas.height = Math.round(bitmap.height * ratio);
-
-  const context = canvas.getContext("2d");
-
-  context.drawImage(
-    bitmap,
-    0,
-    0,
-    canvas.width,
-    canvas.height
-  );
-
-  bitmap.close();
-
-  return await new Promise(resolve => {
-    canvas.toBlob(resolve, "image/jpeg", 0.88);
-  });
-}
-
-/* =================================
-   GÉNÉRATION D'IMAGES
-================================= */
-
-async function generateImage() {
-  if (state.busy) return;
-
-  const prompt = prompt(
-    "Décris l'image que SOPHIA doit créer :"
-  );
-
-  if (!prompt?.trim()) return;
-
-  setLoading(true);
-
-  addMessage("user", "Créer une image : " + prompt);
-
-  const loading = addMessage(
-    "assistant",
-    "SOPHIA crée ton image..."
-  );
-
-  try {
-    const response = await fetch(
-      API_URL + "/api/images/generate",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ prompt })
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success || !data.image) {
-      throw new Error(data.error || "Génération impossible.");
-    }
-
-    loading.remove();
-
-    addImageResult(data.image);
-
-  } catch (error) {
-    loading.remove();
-    addMessage("assistant", "Erreur : " + error.message);
-
-  } finally {
-    setLoading(false);
-  }
-}
-
-/* =================================
-   MODIFICATION D'IMAGES
-================================= */
-
-async function editImage() {
-  if (!state.selectedImage) {
-    alert("Choisis une photo dans la galerie ou avec la caméra.");
-    return;
-  }
-
-  if (state.busy) return;
-
-  const prompt = prompt(
-    "Comment veux-tu modifier cette photo ?"
-  );
-
-  if (!prompt?.trim()) return;
-
-  setLoading(true);
-
-  const loading = addMessage(
-    "assistant",
-    "SOPHIA modifie ta photo..."
-  );
-
-  try {
-    const prepared = await prepareImage(state.selectedImage);
-
-    if (!prepared) {
-      throw new Error("Impossible de préparer la photo.");
-    }
-
-    const form = new FormData();
-
-    form.append("prompt", prompt);
-
-    form.append(
-      "input_image_0",
-      prepared,
-      "photo.jpg"
-    );
-
-    const response = await fetch(
-      API_URL + "/api/images/edit",
-      {
-        method: "POST",
-        body: form
-      }
-    );
-
-    const data = await response.json();
-
-    if (!response.ok || !data.success || !data.image) {
-      throw new Error(data.error || "Modification impossible.");
-    }
-
-    loading.remove();
-
-    addImageResult(data.image);
-
-  } catch (error) {
-    loading.remove();
-    addMessage("assistant", "Erreur : " + error.message);
-
-  } finally {
-    setLoading(false);
-  }
-}
-
-/* =================================
-   AFFICHAGE ET TÉLÉCHARGEMENT
-================================= */
-
-function addImageResult(src) {
-  const container = $("messages");
-  if (!container) return;
-
-  showWelcome(false);
-
-  const message = document.createElement("div");
-  message.className = "message assistant";
-
-  const image = document.createElement("img");
-
-  image.src = src;
-  image.alt = "Image créée par SOPHIA";
-
-  image.style.cssText = `
-    max-width:100%;
-    width:100%;
-    border-radius:14px;
-    display:block;
-  `;
-
-  const download = makeButton(
-    "Télécharger l'image",
-    () => {
-      const link = document.createElement("a");
-      link.href = src;
-      link.download = "sophia-image.png";
-      link.click();
-    }
-  );
-
-  const content = document.createElement("div");
-  content.className = "message-content";
-
-  content.append(
-    image,
-    document.createElement("br"),
-    download
-  );
-
-  message.appendChild(content);
-  container.appendChild(message);
-
-  container.scrollTop = container.scrollHeight;
-}
-
-/* =================================
-   MENU IMAGE
-================================= */
-
-function openImageMenu() {
-  const choice = prompt(
-    "Choisis une fonction :\n" +
-    "1 - Générer une image\n" +
-    "2 - Modifier une photo\n" +
-    "3 - Ouvrir la caméra\n" +
-    "4 - Choisir dans la galerie"
-  );
-
-  switch (choice) {
-    case "1":
-      generateImage();
-      break;
-
-    case "2":
-      editImage();
-      break;
-
-    case "3":
-      openCamera();
-      break;
-
-    case "4":
-      $("fileInput")?.click();
-      break;
-  }
-}
+if ("speechSynthesis" in window) loadVoices();
