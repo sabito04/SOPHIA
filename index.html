@@ -1,161 +1,143 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#05070c">
-  <meta name="description" content="SOPHIA AI - Assistant intelligent">
-  <title>SOPHIA AI</title>
-  <link rel="stylesheet" href="style.css">
-</head>
+/* =================================
+   PARAMÈTRES AVANCÉS DE SOPHIA
+================================= */
 
-<body>
-<div class="app-container">
+const DEFAULT_SETTINGS = {
+  theme: "dark",
+  language: "fr",
+  fontSize: "medium",
+  speech: true,
+  enterToSend: true,
+  voice: "",
+  voiceRate: 1
+};
 
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">✦ SOPHIA AI</div>
+function applySettings() {
+  document.body.classList.toggle(
+    "light",
+    settings.theme === "light"
+  );
 
-    <button id="newChatButton">＋ Nouvelle conversation</button>
-    <button id="newChat" hidden>Nouvelle conversation</button>
+  document.body.classList.remove(
+    "font-small",
+    "font-medium",
+    "font-large"
+  );
 
-    <input id="searchChats" type="search"
-           placeholder="Rechercher une conversation">
+  document.body.classList.add(
+    "font-" + settings.fontSize
+  );
 
-    <div id="history"></div>
+  $("soundButton").textContent =
+    settings.speech ? "🔊" : "🔇";
+}
 
-    <button id="profileButton">👤 Mon profil</button>
-  </aside>
+function openSettings() {
+  $("themeSelect").value = settings.theme;
+  $("languageSelect").value = settings.language;
+  $("fontSizeSelect").value = settings.fontSize;
+  $("speechToggle").checked = settings.speech;
+  $("enterToSend").checked = settings.enterToSend;
+  $("voiceRate").value = settings.voiceRate;
 
-  <main class="main-content">
+  loadVoices();
+  $("voiceSelect").value = settings.voice;
 
-    <header>
-      <button id="menuButton" aria-label="Menu">☰</button>
+  openModal(el.settings);
+}
 
-      <button id="modelButton">SOPHIA AI ▾</button>
+$("settingsButton").addEventListener("click", openSettings);
 
-      <div class="header-actions">
-        <button id="webButton" title="Recherche web">🌐</button>
-        <button id="darkModeButton" title="Changer le thème">◐</button>
-        <button id="settingsButton" title="Paramètres">⚙</button>
-        <button id="profileTop" title="Profil">👤</button>
-      </div>
-    </header>
+$("closeSettings").addEventListener("click", () => {
+  closeModal(el.settings);
+});
 
-    <section id="conversation">
+$("saveSettings").addEventListener("click", () => {
+  settings = {
+    theme: $("themeSelect").value,
+    language: $("languageSelect").value,
+    fontSize: $("fontSizeSelect").value,
+    speech: $("speechToggle").checked,
+    enterToSend: $("enterToSend").checked,
+    voice: $("voiceSelect").value,
+    voiceRate: Number($("voiceRate").value)
+  };
 
-      <div id="welcome">
-        <div id="sophiaVisual">✦</div>
-        <h1>Bonjour, je suis SOPHIA.</h1>
-        <p>Que souhaites-tu découvrir aujourd'hui ?</p>
-      </div>
+  saveSettings();
+  applySettings();
 
-      <div id="messages"></div>
+  if (!settings.speech && "speechSynthesis" in window) {
+    speechSynthesis.cancel();
+  }
 
-    </section>
+  closeModal(el.settings);
+  alert("Les paramètres de SOPHIA ont été enregistrés.");
+});
 
-    <div id="imagePreview" hidden>
-      <img id="previewImage" alt="Aperçu de l'image">
-      <button id="removeImageButton" type="button">✕</button>
-    </div>
+$("testVoice").addEventListener("click", () => {
+  const previousSettings = settings;
 
-    <form id="chatForm">
+  settings = {
+    ...settings,
+    speech: true,
+    voice: $("voiceSelect").value,
+    voiceRate: Number($("voiceRate").value),
+    language: $("languageSelect").value
+  };
 
-      <input id="fileInput" type="file"
-             accept="image/*" hidden>
+  speakText("Bonjour, je suis SOPHIA. Ma voix fonctionne correctement.");
+  settings = {
+    ...previousSettings,
+    voice: $("voiceSelect").value,
+    voiceRate: Number($("voiceRate").value),
+    language: $("languageSelect").value
+  };
+});
 
-      <button id="attachButton" type="button"
-              title="Joindre un fichier">＋</button>
+$("deleteHistory").addEventListener("click", () => {
+  const confirmed = confirm(
+    "Veux-tu vraiment supprimer toutes tes conversations ? Cette action est irréversible."
+  );
 
-      <button id="imageButton" type="button"
-              title="Ajouter une image">▧</button>
+  if (!confirmed) return;
 
-      <textarea id="messageInput"
-                rows="1"
-                placeholder="Écris un message à SOPHIA..."
-                aria-label="Message"></textarea>
+  chats = [];
+  saveChats();
+  newChat();
+  closeModal(el.settings);
 
-      <button id="voiceButton" type="button"
-              title="Parler">🎤</button>
+  alert("L'historique a été supprimé.");
+});
 
-      <button id="sendButton" type="submit"
-              title="Envoyer">➤</button>
+$("resetSettings").addEventListener("click", () => {
+  const confirmed = confirm(
+    "Réinitialiser tous les paramètres de SOPHIA ?"
+  );
 
-    </form>
+  if (!confirmed) return;
 
-    <div class="bottom-note">
-      SOPHIA peut parfois se tromper. Vérifie les informations importantes.
-    </div>
+  settings = { ...DEFAULT_SETTINGS };
+  saveSettings();
+  applySettings();
 
-    <button id="soundButton" hidden>Son</button>
-    <button id="helpButton" hidden>Aide</button>
-    <button id="createImageButton" hidden>Créer une image</button>
+  openSettings();
+});
 
-  </main>
-</div>
+/* Bouton son */
+$("soundButton").addEventListener("click", () => {
+  settings.speech = !settings.speech;
+  saveSettings();
+  applySettings();
 
-<!-- PARAMÈTRES -->
+  if (!settings.speech && "speechSynthesis" in window) {
+    speechSynthesis.cancel();
+  }
+});
 
-<div id="settingsModal" hidden>
-  <div class="settings-panel">
+/* Appliquer les réglages au démarrage */
+settings = {
+  ...DEFAULT_SETTINGS,
+  ...settings
+};
 
-    <button id="closeSettings" type="button">✕</button>
-
-    <h2>Paramètres de SOPHIA</h2>
-
-    <label for="themeSelect">Thème</label>
-    <select id="themeSelect">
-      <option value="dark">Noir et bleu</option>
-      <option value="light">Clair</option>
-    </select>
-
-    <label for="languageSelect">Langue</label>
-    <select id="languageSelect">
-      <option value="fr">Français</option>
-      <option value="en">English</option>
-      <option value="ht">Kreyòl</option>
-    </select>
-
-    <label for="fontSizeSelect">Taille du texte</label>
-    <select id="fontSizeSelect">
-      <option value="small">Petite</option>
-      <option value="medium" selected>Normale</option>
-      <option value="large">Grande</option>
-    </select>
-
-    <label for="voiceSelect">Voix</label>
-    <select id="voiceSelect"></select>
-
-    <label>
-      <input id="speechToggle" type="checkbox" checked>
-      Activer la lecture vocale
-    </label>
-
-    <label>
-      <input id="enterToSend" type="checkbox" checked>
-      Envoyer avec Entrée
-    </label>
-
-    <button id="saveSettings" type="button">
-      Enregistrer les paramètres
-    </button>
-
-  </div>
-</div>
-
-<!-- RECHERCHE -->
-
-<div id="searchModal" hidden>
-  <div class="settings-panel">
-    <button id="closeSearch" type="button">✕</button>
-    <h2>Rechercher</h2>
-    <input id="searchInput" placeholder="Rechercher...">
-    <div id="searchResults"></div>
-  </div>
-</div>
-
-<!-- CHARGEMENT DU JAVASCRIPT -->
-
-<script src="app.js" defer></script>
-
-</body>
-</html>
+applySettings();
