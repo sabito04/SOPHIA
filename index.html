@@ -3,45 +3,139 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080d17">
+  <meta name="theme-color" content="#171717">
   <title>SOPHIA AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <div class="app-container">
-    <aside class="sidebar" id="sidebar">
-      <h2>SOPHIA AI</h2>
-      <button id="newChat">+ Nouvelle conversation</button>
-      <div id="history"></div>
-    </aside>
+<div class="app-container">
 
-    <main class="main-content">
-      <header>
-        <button id="menuButton">☰</button>
-        <h2>SOPHIA</h2>
-        <button id="settingsButton">⚙</button>
-      </header>
+  <aside class="sidebar" id="sidebar">
+    <h2>SOPHIA AI</h2>
 
-      <section id="conversation">
-        <div id="welcome">
-          <h1>Bonjour !</h1>
-          <p>Je suis SOPHIA. Comment puis-je t'aider ?</p>
-        </div>
-        <div id="messages"></div>
-      </section>
+    <button id="newChat">+ Nouvelle conversation</button>
+    <button id="newChatButton">Nouvelle discussion</button>
+    <button id="searchChats">Rechercher</button>
 
-      <form id="chatForm">
-        <textarea
-          id="messageInput"
-          placeholder="Écris ton message à SOPHIA..."
-          rows="1"
-        ></textarea>
-        <button type="submit" id="sendButton">Envoyer</button>
-      </form>
-    </main>
+    <div id="history"></div>
+
+    <button id="profileButton">Mon profil</button>
+  </aside>
+
+  <main class="main-content">
+
+    <header>
+      <button id="menuButton">☰</button>
+      <button id="modelButton">SOPHIA AI</button>
+      <button id="profileTop">Profil</button>
+      <button id="settingsButton">⚙ Paramètres</button>
+    </header>
+
+    <section id="conversation">
+      <div id="welcome">
+        <div id="sophiaVisual">✦</div>
+        <h1>Bonjour, je suis SOPHIA.</h1>
+        <p>Comment puis-je t'aider aujourd'hui ?</p>
+      </div>
+
+      <div id="messages"></div>
+    </section>
+
+    <div id="imagePreview" hidden>
+      <img id="previewImage" alt="Image sélectionnée">
+      <button id="removeImageButton" type="button">Retirer</button>
+    </div>
+
+    <form id="chatForm">
+      <input id="fileInput" type="file" accept="image/*" hidden>
+
+      <button id="attachButton" type="button">📎</button>
+      <button id="imageButton" type="button">🖼️</button>
+
+      <textarea
+        id="messageInput"
+        placeholder="Écris à SOPHIA..."
+        rows="1"
+      ></textarea>
+
+      <button id="voiceButton" type="button">🎤</button>
+      <button id="sendButton" type="submit">➤</button>
+    </form>
+
+    <button id="soundButton" type="button">🔊</button>
+    <button id="webButton" type="button">🌐 Recherche</button>
+    <button id="helpButton" type="button">Aide</button>
+    <button id="darkModeButton" type="button">Thème</button>
+
+  </main>
+</div>
+
+<!-- PARAMÈTRES -->
+
+<div id="settingsModal" hidden>
+  <div class="settings-content">
+    <h2>⚙ Paramètres de SOPHIA</h2>
+
+    <button id="closeSettings" type="button">✕ Fermer</button>
+
+    <label for="themeSelect">Apparence</label>
+    <select id="themeSelect">
+      <option value="dark">Sombre</option>
+      <option value="light">Clair</option>
+    </select>
+
+    <label for="languageSelect">Langue</label>
+    <select id="languageSelect">
+      <option value="fr">Français</option>
+      <option value="en">English</option>
+      <option value="ht">Kreyòl ayisyen</option>
+    </select>
+
+    <label for="fontSizeSelect">Taille du texte</label>
+    <select id="fontSizeSelect">
+      <option value="small">Petite</option>
+      <option value="medium" selected>Moyenne</option>
+      <option value="large">Grande</option>
+    </select>
+
+    <label for="voiceSelect">Voix</label>
+    <select id="voiceSelect">
+      <option value="">Voix par défaut</option>
+    </select>
+
+    <label>
+      <input type="checkbox" id="speechToggle" checked>
+      Lecture vocale activée
+    </label>
+
+    <label>
+      <input type="checkbox" id="enterToSend" checked>
+      Envoyer avec Entrée
+    </label>
+
+    <button id="saveSettings" type="button">
+      Enregistrer les paramètres
+    </button>
   </div>
+</div>
 
-  <script src="app.js"></script>
+<!-- RECHERCHE -->
+
+<div id="searchModal" hidden>
+  <div>
+    <h2>Rechercher une conversation</h2>
+    <input id="searchInput" type="search" placeholder="Rechercher...">
+    <div id="searchResults"></div>
+    <button id="closeSearch" type="button">Fermer</button>
+  </div>
+</div>
+
+<button id="createImageButton" type="button" hidden>
+  Créer l'image
+</button>
+
+<script src="app.js"></script>
+
 </body>
 </html>
