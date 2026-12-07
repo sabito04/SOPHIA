@@ -7,180 +7,41 @@
   <title>SOPHIA AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
-
 <body>
-<div id="app">
 
-  <aside id="sidebar">
-    <div class="logo-area">
-      <div class="sophia-logo">S</div>
-      <span>SOPHIA</span>
-    </div>
+  <div class="app-container">
+    <aside class="sidebar" id="sidebar">
+      <h2>SOPHIA AI</h2>
+      <button id="newChat">+ Nouvelle conversation</button>
+      <div id="history"></div>
+    </aside>
 
-    <button id="newChat">+ Nouvelle conversation</button>
-    <button id="searchChats">⌕ Rechercher</button>
-    <button id="libraryButton">Bibliothèque</button>
-    <button id="discoverButton">Découvrir</button>
+    <main class="main-content">
+      <header>
+        <button id="menuButton">☰</button>
+        <h2>SOPHIA</h2>
+        <button id="settingsButton">⚙</button>
+      </header>
 
-    <h3>Historique</h3>
-    <div id="history"></div>
-
-    <div class="sidebar-bottom">
-      <button id="settingsButton">⚙ Paramètres</button>
-      <button id="darkModeButton">◐ Thème</button>
-      <button id="helpButton">? Aide</button>
-      <button id="profileButton">Profil</button>
-    </div>
-  </aside>
-
-  <main id="main-area">
-
-    <header class="topbar">
-      <button id="menuButton">☰</button>
-      <button id="modelButton">SOPHIA AI ▾</button>
-
-      <div class="topbar-right">
-        <select id="languageSelect">
-          <option value="fr">Français</option>
-          <option value="en">English</option>
-          <option value="ht">Kreyòl</option>
-        </select>
-
-        <button id="soundButton">🔊</button>
-        <button id="profileTop">Profil</button>
-      </div>
-    </header>
-
-    <section id="conversation">
-
-      <div id="welcome">
-        <div id="sophiaVisual" class="sophia-visual">
-          <div class="sophia-orb">S</div>
+      <section id="conversation">
+        <div id="welcome">
+          <h1>Bonjour !</h1>
+          <p>Je suis SOPHIA. Comment puis-je t'aider ?</p>
         </div>
-
-        <h1>Bonjour, je suis SOPHIA.</h1>
-        <p>Ton assistante intelligente. Que pouvons-nous faire aujourd'hui ?</p>
-
-        <div class="quick-actions">
-          <button class="quick-card" data-prompt="Explique-moi quelque chose de nouveau.">
-            Apprendre quelque chose
-          </button>
-
-          <button class="quick-card" data-prompt="Raconte-moi une blague.">
-            Raconte-moi une blague
-          </button>
-
-          <button class="quick-card" data-prompt="Aide-moi à écrire un texte.">
-            Écrire un texte
-          </button>
-
-          <button class="quick-card" data-prompt="Donne-moi une idée créative.">
-            Idée créative
-          </button>
-        </div>
-
-        <div class="welcome-buttons">
-          <button id="createImageButton">Créer une image</button>
-          <button id="webButton">Recherche Internet</button>
-          <button id="newChatButton">Nouvelle discussion</button>
-        </div>
-      </div>
-
-      <div id="messages" aria-live="polite"></div>
-    </section>
-
-    <section class="composer-area">
-
-      <div id="imagePreview" hidden>
-        <img id="previewImage" alt="Image sélectionnée">
-        <button id="removeImageButton">×</button>
-      </div>
+        <div id="messages"></div>
+      </section>
 
       <form id="chatForm">
-        <button type="button" id="attachButton">＋</button>
-
-        <input
-          type="file"
-          id="fileInput"
-          accept="image/*"
-          hidden
-        >
-
-        <button type="button" id="imageButton">▧</button>
-
         <textarea
           id="messageInput"
           placeholder="Écris ton message à SOPHIA..."
           rows="1"
         ></textarea>
-
-        <button type="button" id="voiceButton">🎙</button>
-        <button type="submit" id="sendButton">➤</button>
+        <button type="submit" id="sendButton">Envoyer</button>
       </form>
-
-      <p class="composer-note">
-        SOPHIA peut parfois se tromper. Vérifie les informations importantes.
-      </p>
-    </section>
-
-  </main>
-</div>
-
-<div id="settingsModal" class="modal" hidden>
-  <div class="modal-content">
-    <h2>Paramètres SOPHIA</h2>
-
-    <label for="themeSelect">Thème</label>
-    <select id="themeSelect">
-      <option value="dark">Sombre</option>
-      <option value="light">Clair</option>
-    </select>
-
-    <label for="fontSizeSelect">Taille du texte</label>
-    <select id="fontSizeSelect">
-      <option value="14">Petite</option>
-      <option value="16">Normale</option>
-      <option value="18">Grande</option>
-      <option value="20">Très grande</option>
-    </select>
-
-    <label for="voiceSelect">Voix</label>
-    <select id="voiceSelect">
-      <option value="">Voix automatique</option>
-    </select>
-
-    <label>
-      <input type="checkbox" id="speechToggle" checked>
-      Activer la voix de SOPHIA
-    </label>
-
-    <label>
-      <input type="checkbox" id="enterToSend" checked>
-      Entrée pour envoyer
-    </label>
-
-    <button id="saveSettings">Enregistrer</button>
-    <button id="closeSettings">Fermer</button>
+    </main>
   </div>
-</div>
 
-<div id="searchModal" class="modal" hidden>
-  <div class="modal-content">
-    <h2>Rechercher une conversation</h2>
-
-    <input
-      type="search"
-      id="searchInput"
-      placeholder="Rechercher..."
-    >
-
-    <div id="searchResults"></div>
-
-    <button id="closeSearch">Fermer</button>
-  </div>
-</div>
-
-<script src="app.js"></script>
-
+  <script src="app.js"></script>
 </body>
 </html>
