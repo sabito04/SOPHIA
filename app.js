@@ -1,6 +1,8 @@
 "use strict";
 
-/* SOPHIA AI */
+/* ==================================
+   SOPHIA AI - APPLICATION PRINCIPALE
+================================== */
 
 const API_URL = "https://sophia-ai.jnyvenermacenat.workers.dev";
 
@@ -43,7 +45,7 @@ const el = {
   voiceSelect: $("voiceSelect"),
   speech: $("speechToggle"),
   enter: $("enterToSend"),
-  saveSettings: $("saveSettings"),
+  saveSettingsButton: $("saveSettings"),
   sound: $("soundButton"),
   help: $("helpButton"),
   searchModal: $("searchModal"),
@@ -52,16 +54,20 @@ const el = {
   closeSearch: $("closeSearch")
 };
 
+/* ==================================
+   STOCKAGE
+================================== */
+
 function loadJSON(key, fallback) {
   try {
-    const value = JSON.parse(localStorage.getItem(key));
-    return value ?? fallback;
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
   } catch {
     return fallback;
   }
 }
 
 let chats = loadJSON(STORAGE_KEY, []);
+
 let settings = loadJSON(SETTINGS_KEY, {
   theme: "dark",
   language: "fr",
@@ -82,11 +88,44 @@ function saveChats() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
 }
 
-function saveSettings() {
+function saveSettingsData() {
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 }
 
-/* CONVERSATIONS */
+/* ==================================
+   LANGUES ET PERSONNALITÉ
+================================== */
+
+function getLanguageName() {
+  const languages = {
+    fr: "français",
+    en: "anglais",
+    ht: "créole haïtien"
+  };
+
+  return languages[settings.language] || "français";
+}
+
+const SOPHIA_INSTRUCTIONS = `
+Tu es SOPHIA, une assistante intelligente et conversationnelle.
+
+Ta manière de communiquer :
+- Parle naturellement, comme dans une conversation humaine.
+- Utilise des phrases grammaticalement correctes.
+- Réponds avec clarté, douceur et intelligence.
+- Évite les répétitions et les formulations robotiques.
+- Ne lis pas les emojis ni les symboles à voix haute.
+- Adapte la longueur de tes réponses à la question.
+- Ne prétends pas avoir des sentiments humains réels.
+- Si tu ne connais pas une réponse, dis-le honnêtement.
+- Ne prétends jamais avoir effectué une action que tu n'as pas faite.
+
+Langue de réponse souhaitée : ${getLanguageName()}.
+`;
+
+/* ==================================
+   CONVERSATIONS
+================================== */
 
 function createChat() {
   const chat = {
@@ -121,12 +160,11 @@ function renderHistory() {
     button.className = "history-item";
     button.textContent = chat.title;
     button.style.background =
-      currentChat && currentChat.id === chat.id
-        ? "#142b48"
-        : "transparent";
+      currentChat?.id === chat.id ? "#142b48" : "transparent";
 
     button.addEventListener("click", () => {
       selectChat(chat.id);
+
       if (window.innerWidth <= 700) {
         el.sidebar.style.display = "none";
       }
@@ -172,7 +210,10 @@ function addMessage(role, content) {
     date: new Date().toISOString()
   });
 
-  if (role === "user" && currentChat.title === "Nouvelle conversation") {
+  if (
+    role === "user" &&
+    currentChat.title === "Nouvelle conversation"
+  ) {
     currentChat.title = content.slice(0, 35);
   }
 
@@ -181,7 +222,9 @@ function addMessage(role, content) {
   renderHistory();
 }
 
-/* INDICATEUR DE RÉPONSE */
+/* ==================================
+   INDICATEUR DE RÉPONSE
+================================== */
 
 function showTyping() {
   const typing = document.createElement("div");
@@ -191,7 +234,6 @@ function showTyping() {
   typing.textContent = "SOPHIA réfléchit...";
 
   el.messages.appendChild(typing);
-  el.conversation.scrollTop = el.conversation.scrollHeight;
 }
 
 function hideTyping() {
@@ -199,7 +241,9 @@ function hideTyping() {
   if (typing) typing.remove();
 }
 
-/* ENVOYER UN MESSAGE */
+/* ==================================
+   COMMUNICATION AVEC LE WORKER
+================================== */
 
 async function sendMessage() {
   if (waiting) return;
@@ -221,17 +265,23 @@ async function sendMessage() {
   showTyping();
 
   try {
+    const messages = [
+      {
+        role: "system",
+        content: SOPHIA_INSTRUCTIONS
+      },
+      ...currentChat.messages.map(message => ({
+        role: message.role,
+        content: message.content
+      }))
+    ];
+
     const response = await fetch(API_URL + "/api/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({
-        messages: currentChat.messages.map(message => ({
-          role: message.role,
-          content: message.content
-        }))
-      })
+      body: JSON.stringify({ messages })
     });
 
     const data = await response.json();
@@ -262,7 +312,7 @@ async function sendMessage() {
 
     addMessage(
       "assistant",
-      "Je n'arrive pas à répondre pour le moment. Vérifie ta connexion Internet et ton Worker Cloudflare. Détail : " +
+      "Je rencontre un problème de connexion. Vérifie Internet et ton Worker Cloudflare. Détail : " +
       error.message
     );
 
@@ -278,7 +328,9 @@ el.form.addEventListener("submit", event => {
   sendMessage();
 });
 
-/* NOUVELLE CONVERSATION */
+/* ==================================
+   NOUVELLE CONVERSATION
+================================== */
 
 function newConversation() {
   createChat();
@@ -287,23 +339,19 @@ function newConversation() {
 el.newChat.addEventListener("click", newConversation);
 el.newChatButton.addEventListener("click", newConversation);
 
-/* MENU */
+/* ==================================
+   MENU LATÉRAL
+================================== */
 
 el.menu.addEventListener("click", () => {
-  if (window.innerWidth <= 700) {
-    el.sidebar.style.display =
-      getComputedStyle(el.sidebar).display === "none"
-        ? "flex"
-        : "none";
-  } else {
-    el.sidebar.style.display =
-      getComputedStyle(el.sidebar).display === "none"
-        ? "flex"
-        : "none";
-  }
+  const hidden = getComputedStyle(el.sidebar).display === "none";
+
+  el.sidebar.style.display = hidden ? "flex" : "none";
 });
 
-/* RECHERCHE DANS L'HISTORIQUE */
+/* ==================================
+   RECHERCHE HISTORIQUE
+================================== */
 
 el.searchChats.addEventListener("input", () => {
   const query = el.searchChats.value.toLowerCase();
@@ -315,7 +363,9 @@ el.searchChats.addEventListener("input", () => {
   });
 });
 
-/* PARAMÈTRES */
+/* ==================================
+   PARAMÈTRES
+================================== */
 
 function openSettings() {
   el.settingsModal.hidden = false;
@@ -354,7 +404,7 @@ function applySettings() {
   el.voiceSelect.value = settings.voice || "";
 }
 
-el.saveSettings.addEventListener("click", () => {
+el.saveSettingsButton.addEventListener("click", () => {
   settings.theme = el.theme.value;
   settings.language = el.language.value;
   settings.fontSize = el.fontSize.value;
@@ -362,7 +412,7 @@ el.saveSettings.addEventListener("click", () => {
   settings.enterToSend = el.enter.checked;
   settings.voice = el.voiceSelect.value;
 
-  saveSettings();
+  saveSettingsData();
   applySettings();
   closeSettings();
 
@@ -373,11 +423,13 @@ el.dark.addEventListener("click", () => {
   settings.theme =
     settings.theme === "dark" ? "light" : "dark";
 
-  saveSettings();
+  saveSettingsData();
   applySettings();
 });
 
-/* ENTRÉE POUR ENVOYER */
+/* ==================================
+   ZONE DE SAISIE
+================================== */
 
 el.input.addEventListener("keydown", event => {
   if (
@@ -390,15 +442,16 @@ el.input.addEventListener("keydown", event => {
   }
 });
 
-/* ADAPTATION DE LA ZONE DE TEXTE */
-
 el.input.addEventListener("input", () => {
   el.input.style.height = "auto";
+
   el.input.style.height =
     Math.min(el.input.scrollHeight, 150) + "px";
 });
 
-/* VOIX */
+/* ==================================
+   VOIX FÉMININE ET PRONONCIATION
+================================== */
 
 function loadVoices() {
   if (!("speechSynthesis" in window)) return;
@@ -409,17 +462,29 @@ function loadVoices() {
 
   const defaultOption = document.createElement("option");
   defaultOption.value = "";
-  defaultOption.textContent = "Voix par défaut";
+  defaultOption.textContent = "Voix automatique";
   el.voiceSelect.appendChild(defaultOption);
 
   voices.forEach(voice => {
     const option = document.createElement("option");
+
     option.value = voice.name;
     option.textContent = voice.name + " (" + voice.lang + ")";
+
     el.voiceSelect.appendChild(option);
   });
 
   el.voiceSelect.value = settings.voice || "";
+}
+
+function cleanSpeechText(text) {
+  return text
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/https?:\/\/\S+/g, " lien Internet ")
+    .replace(/[*_#`~>|]/g, " ")
+    .replace(/[\p{Extended_Pictographic}\uFE0F]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function speak(text) {
@@ -427,20 +492,54 @@ function speak(text) {
 
   speechSynthesis.cancel();
 
-  const utterance = new SpeechSynthesisUtterance(text);
+  const cleanText = cleanSpeechText(text);
+  if (!cleanText) return;
 
-  const languages = {
+  const utterance = new SpeechSynthesisUtterance(cleanText);
+
+  const language = {
     fr: "fr-FR",
     en: "en-US",
     ht: "fr-FR"
   };
 
-  utterance.lang = languages[settings.language] || "fr-FR";
+  const lang = language[settings.language] || "fr-FR";
 
-  const voice = speechSynthesis.getVoices()
-    .find(item => item.name === settings.voice);
+  utterance.lang = lang;
+  utterance.rate = 0.94;
+  utterance.pitch = 1.08;
+  utterance.volume = 1;
 
-  if (voice) utterance.voice = voice;
+  const voices = speechSynthesis.getVoices();
+
+  let selectedVoice = voices.find(
+    voice => voice.name === settings.voice
+  );
+
+  if (!selectedVoice) {
+    const preferredNames =
+      /female|woman|samantha|victoria|amelie|audrey|zira|susan|google français/i;
+
+    selectedVoice = voices.find(
+      voice =>
+        voice.lang.toLowerCase().startsWith(
+          settings.language === "en" ? "en" : "fr"
+        ) &&
+        preferredNames.test(voice.name)
+    );
+  }
+
+  if (!selectedVoice) {
+    selectedVoice = voices.find(
+      voice => voice.lang.toLowerCase().startsWith(
+        settings.language === "en" ? "en" : "fr"
+      )
+    );
+  }
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  }
 
   speechSynthesis.speak(utterance);
 }
@@ -450,7 +549,9 @@ if ("speechSynthesis" in window) {
   speechSynthesis.onvoiceschanged = loadVoices;
 }
 
-/* RECONNAISSANCE VOCALE */
+/* ==================================
+   MICROPHONE
+================================== */
 
 const SpeechRecognition =
   window.SpeechRecognition ||
@@ -477,7 +578,7 @@ if (SpeechRecognition) {
 
 el.voice.addEventListener("click", () => {
   if (!recognition) {
-    alert("La reconnaissance vocale n'est pas disponible dans ce navigateur.");
+    alert("Le microphone n'est pas disponible dans ce navigateur.");
     return;
   }
 
@@ -491,14 +592,21 @@ el.voice.addEventListener("click", () => {
     languages[settings.language] || "fr-FR";
 
   el.voice.textContent = "🔴";
-  recognition.start();
+
+  try {
+    recognition.start();
+  } catch {
+    el.voice.textContent = "🎤";
+  }
 });
 
-/* IMAGES : APERÇU LOCAL */
+/* ==================================
+   FICHIERS ET APERÇU IMAGE
+================================== */
 
 function previewFile(file) {
   if (!file || !file.type.startsWith("image/")) {
-    alert("Choisis un fichier image.");
+    alert("Choisis une image.");
     return;
   }
 
@@ -514,13 +622,8 @@ function previewFile(file) {
   reader.readAsDataURL(file);
 }
 
-el.attach.addEventListener("click", () => {
-  el.file.click();
-});
-
-el.image.addEventListener("click", () => {
-  el.file.click();
-});
+el.attach.addEventListener("click", () => el.file.click());
+el.image.addEventListener("click", () => el.file.click());
 
 el.file.addEventListener("change", () => {
   previewFile(el.file.files[0]);
@@ -533,7 +636,9 @@ el.removeImage.addEventListener("click", () => {
   el.imagePreview.hidden = true;
 });
 
-/* PROFIL ET INFORMATIONS */
+/* ==================================
+   AUTRES BOUTONS
+================================== */
 
 function showProfile() {
   alert("SOPHIA AI\nAssistant intelligent personnel.");
@@ -543,24 +648,31 @@ el.profile.addEventListener("click", showProfile);
 el.profileTop.addEventListener("click", showProfile);
 
 el.model.addEventListener("click", () => {
-  alert("Modèle : SOPHIA AI\nConnectée à ton Worker Cloudflare.");
+  alert("SOPHIA AI\nModèle connecté à ton Worker Cloudflare.");
 });
 
 el.web.addEventListener("click", () => {
-  alert("La recherche Internet en direct n'est pas encore configurée dans cette version.");
+  alert("La recherche Internet en direct n'est pas encore configurée.");
 });
 
 el.help.addEventListener("click", () => {
-  alert("Écris ton message dans la zone de saisie pour parler à SOPHIA.");
+  alert("Écris un message pour discuter avec SOPHIA.");
 });
 
 el.sound.addEventListener("click", () => {
   settings.speech = !settings.speech;
-  saveSettings();
-  alert(settings.speech ? "Lecture vocale activée." : "Lecture vocale désactivée.");
+  saveSettingsData();
+
+  alert(
+    settings.speech
+      ? "Lecture vocale activée."
+      : "Lecture vocale désactivée."
+  );
 });
 
-/* INITIALISATION */
+/* ==================================
+   INITIALISATION
+================================== */
 
 applySettings();
 renderHistory();
@@ -571,4 +683,4 @@ if (chats.length > 0) {
   createChat();
 }
 
-console.log("SOPHIA AI est initialisée.");
+console.log("SOPHIA AI est prête.");
