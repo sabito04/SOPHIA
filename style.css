@@ -1,928 +1,1188 @@
-:root {
-  --bg: #050811;
-  --panel: #090f1d;
-  --panel2: #0d1628;
-  --border: #182944;
-  --blue: #087cff;
-  --blue2: #00b7ff;
-  --text: #edf5ff;
-  --muted: #8190a8;
-  --user: #102544;
-  --shadow: 0 0 30px rgba(0, 119, 255, .12);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  font-family: Inter, Arial, sans-serif;
-}
-
-button, input, textarea, select {
-  font: inherit;
-}
-
-button {
-  cursor: pointer;
-  color: inherit;
-}
-
-.app {
-  display: flex;
-  width: 100%;
-  height: 100dvh;
-  overflow: hidden;
-}
-
-/* SIDEBAR */
-
-.sidebar {
-  width: 275px;
-  min-width: 275px;
-  background: #080d18;
-  border-right: 1px solid var(--border);
-  padding: 20px 15px;
-  display: flex;
-  flex-direction: column;
-  z-index: 20;
-}
-
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 4px 5px 25px;
-}
-
-.brand-logo, .profile-avatar, .typing-avatar {
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, #087cff, #00c8ff);
-  color: white;
-  font-weight: 900;
-  box-shadow: 0 0 18px #087cff55;
-}
-
-.brand-logo {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  font-size: 22px;
-}
-
-.brand h2 {
-  margin: 0;
-  font-size: 17px;
-  letter-spacing: 1px;
-}
-
-.brand h2 span {
-  color: var(--blue2);
-}
-
-.brand small, .profile small {
-  color: var(--muted);
-  font-size: 11px;
-}
-
-.close-sidebar {
-  display: none !important;
-  margin-left: auto;
-}
-
-.new-chat {
-  border: 1px solid #087cff66;
-  background: linear-gradient(110deg, #087cff22, #00b7ff0a);
-  border-radius: 12px;
-  padding: 13px;
-  text-align: left;
-  font-weight: 600;
-  transition: .25s;
-}
-
-.new-chat:hover {
-  background: #087cff33;
-  box-shadow: var(--shadow);
-}
-
-.new-chat span {
-  color: var(--blue2);
-  margin-right: 8px;
-  font-size: 19px;
-}
-
-.sidebar-label {
-  margin: 30px 8px 12px;
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: var(--muted);
-}
-
-.history {
-  flex: 1;
-  overflow-y: auto;
-}
-
-.history button {
-  width: 100%;
-  padding: 11px;
-  margin-bottom: 5px;
-  border: 0;
-  border-radius: 9px;
-  text-align: left;
-  background: transparent;
-  color: #aebbd0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.history button:hover,
-.history button.active {
-  background: #14243c;
-  color: white;
-}
-
-.sidebar-bottom {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
-}
-
-.sidebar-action {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: #b4c1d5;
-  padding: 12px;
-  text-align: left;
-  border-radius: 9px;
-}
-
-.sidebar-action:hover {
-  background: var(--panel2);
-}
-
-.sidebar-action span {
-  margin-right: 10px;
-  color: var(--blue2);
-}
-
-.profile {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 15px 5px 3px;
-  margin-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.profile-avatar {
-  width: 35px;
-  height: 35px;
-  border-radius: 50%;
-}
-
-.profile-info {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 12px;
-}
-
-.online-dot, .status-dot {
-  width: 8px;
-  height: 8px;
-  background: #00e6a0;
-  border-radius: 50%;
-  box-shadow: 0 0 9px #00e6a0;
-}
-
-.online-dot {
-  margin-left: auto;
-}
-
-/* MAIN */
-
-.main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  background:
-    radial-gradient(ellipse at 50% 0%, #09234a44, transparent 55%),
-    var(--bg);
-}
-
-.topbar {
-  height: 65px;
-  min-height: 65px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 25px;
-  border-bottom: 1px solid var(--border);
-  background: #070c17dd;
-}
-
-.topbar-title {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-right: auto;
-  margin-left: 15px;
-}
-
-.model-label {
-  font-size: 10px;
-  color: var(--blue2);
-  border: 1px solid #087cff66;
-  border-radius: 5px;
-  padding: 3px 6px;
-}
-
-.icon-btn {
-  width: 38px;
-  height: 38px;
-  border: 1px solid transparent;
-  background: transparent;
-  border-radius: 10px;
-  font-size: 19px;
-}
-
-.icon-btn:hover {
-  background: #14243c;
-  border-color: var(--border);
-}
-
-.topbar-actions {
-  display: flex;
-  gap: 8px;
-}
-
-/* CHAT */
-
-.chat-area {
-  flex: 1;
-  overflow-y: auto;
-  width: 100%;
-  padding: 30px 20px;
-  scroll-behavior: smooth;
-}
-
-.welcome {
-  min-height: 100%;
-  max-width: 760px;
-  margin: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 25px 0;
-}
-
-.welcome-orb {
-  position: relative;
-  width: 105px;
-  height: 105px;
-  display: grid;
-  place-items: center;
-  margin-bottom: 28px;
-}
-
-.orb-core {
-  width: 65px;
-  height: 65px;
-  border-radius: 22px;
-  display: grid;
-  place-items: center;
-  font-size: 34px;
-  font-weight: 900;
-  background: linear-gradient(140deg, #087cff, #00c8ff);
-  box-shadow: 0 0 30px #087cff88;
-  animation: corePulse 3s infinite ease-in-out;
-}
-
-.orb-ring {
-  position: absolute;
-  inset: 0;
-  border: 1px solid #087cff88;
-  border-radius: 50%;
-  animation: ringPulse 3s infinite;
-}
-
-.ring-two {
-  inset: 12px;
-  animation-delay: 1.5s;
-}
-
-@keyframes corePulse {
-  50% { transform: scale(1.08); box-shadow: 0 0 45px #00b7ff99; }
-}
-
-@keyframes ringPulse {
-  0% { transform: scale(.8); opacity: 0; }
-  50% { opacity: 1; }
-  100% { transform: scale(1.35); opacity: 0; }
-}
-
-.welcome-badge {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 10px;
-  letter-spacing: 2px;
-  color: #9cb2ce;
-  border: 1px solid var(--border);
-  padding: 8px 13px;
-  border-radius: 30px;
-  background: #0c1628;
-}
-
-.welcome h1 {
-  font-size: clamp(27px, 5vw, 43px);
-  margin: 22px 0 8px;
-  letter-spacing: -1.5px;
-}
-
-.welcome h1 span {
-  color: var(--blue2);
-  text-shadow: 0 0 20px #087cff55;
-}
-
-.welcome p {
-  color: var(--muted);
-  margin: 5px 0 30px;
-}
-
-.suggestions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  width: 100%;
-  max-width: 590px;
-}
-
-.suggestion {
-  display: grid;
-  grid-template-columns: 30px 1fr;
-  text-align: left;
-  padding: 16px;
-  border-radius: 13px;
-  background: #0b1424;
-  border: 1px solid var(--border);
-  transition: .2s;
-}
-
-.suggestion:hover {
-  border-color: var(--blue);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow);
-}
-
-.suggestion span {
-  grid-row: span 2;
-  color: var(--blue2);
-  font-size: 20px;
-}
-
-.suggestion strong {
-  font-size: 13px;
-}
-
-.suggestion small {
-  color: var(--muted);
-  margin-top: 5px;
-}
-
-/* MESSAGES */
-
-.messages {
-  width: 100%;
-  max-width: 820px;
-  margin: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-}
-
-.message {
-  display: flex;
-  gap: 13px;
-  align-items: flex-start;
-  animation: messageIn .3s ease;
-}
-
-@keyframes messageIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.message.user {
-  justify-content: flex-end;
-}
-
-.message-content {
-  max-width: 85%;
-  padding: 14px 17px;
-  line-height: 1.7;
-  font-size: 14px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  border-radius: 15px;
-}
-
-.message.user .message-content {
-  background: var(--user);
-  border: 1px solid #087cff44;
-  border-top-right-radius: 4px;
-}
-
-.message.assistant .message-content {
-  background: transparent;
-  border: 1px solid #14243b;
-  border-top-left-radius: 4px;
-}
-
-.message-avatar {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, #087cff, #00b7ff);
-  border-radius: 11px;
-  font-weight: bold;
-  box-shadow: 0 0 14px #087cff55;
-}
-
-.message.user .message-avatar {
-  display: none;
-}
-
-.typing-indicator {
-  max-width: 820px;
-  margin: 25px auto 0;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.typing-indicator[hidden], .voice-status[hidden], .image-preview[hidden] {
-  display: none !important;
-}
-
-.typing-avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-}
-
-.typing-dots {
-  display: flex;
-  gap: 5px;
-}
-
-.typing-dots span {
-  width: 6px;
-  height: 6px;
-  background: var(--blue2);
-  border-radius: 50%;
-  animation: dotBounce .8s infinite alternate;
-}
-
-.typing-dots span:nth-child(2) { animation-delay: .2s; }
-.typing-dots span:nth-child(3) { animation-delay: .4s; }
-
-@keyframes dotBounce {
-  to { opacity: .3; transform: translateY(-5px); }
-}
-
-.typing-indicator small {
-  color: var(--muted);
-}
-
-/* COMPOSER */
-
-.composer-area {
-  width: 100%;
-  padding: 12px 20px 15px;
-  background: linear-gradient(transparent, var(--bg) 25%);
-}
-
-.composer {
-  max-width: 820px;
-  margin: auto;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid #1d3a60;
-  background: #0b1423;
-  border-radius: 18px;
-  box-shadow: 0 5px 30px #0005;
-  transition: .2s;
-}
-
-.composer:focus-within {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 3px #087cff20, 0 0 25px #087cff18;
-}
-
-.composer textarea {
-  flex: 1;
-  min-width: 0;
-  max-height: 150px;
-  min-height: 27px;
-  resize: none;
-  border: 0;
-  outline: 0;
-  color: var(--text);
-  background: transparent;
-  padding: 6px 4px;
-  line-height: 1.5;
-  font-size: 14px;
-  pointer-events: auto;
-}
-
-.composer textarea::placeholder {
-  color: #73839b;
-}
-
-.composer-btn {
-  flex-shrink: 0;
-  width: 35px;
-  height: 35px;
-  border: 0;
-  background: transparent;
-  border-radius: 10px;
-  color: #a8bad1;
-  font-size: 17px;
-}
-
-.composer-btn:hover {
-  color: var(--blue2);
-  background: #087cff22;
-}
-
-.send-btn {
-  width: 38px;
-  height: 38px;
-  flex-shrink: 0;
-  border: 0;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #087cff, #00b7ff);
-  color: white;
-  font-size: 22px;
-  font-weight: bold;
-  box-shadow: 0 0 15px #087cff55;
-  transition: .2s;
-}
-
-.send-btn:hover {
-  transform: scale(1.06);
-  box-shadow: 0 0 25px #087cff99;
-}
-
-.disclaimer {
-  text-align: center;
-  color: #65758e;
-  font-size: 10px;
-  margin: 10px 0 0;
-}
-
-.image-preview {
-  max-width: 820px;
-  margin: 0 auto 10px;
-  position: relative;
-}
-
-.image-preview img {
-  width: 90px;
-  height: 90px;
-  object-fit: cover;
-  border-radius: 12px;
-  border: 1px solid var(--blue);
-}
-
-.image-preview button {
-  position: absolute;
-  top: -7px;
-  left: 80px;
-  border: 0;
-  border-radius: 50%;
-  background: #17243a;
-  color: white;
-}
-
-.voice-status {
-  max-width: 820px;
-  margin: 0 auto 12px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--blue2);
-  font-size: 12px;
-  justify-content: center;
-}
-
-/* VOICE ANIMATION */
-
-.voice-orb {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 35px;
-}
-
-.voice-orb span {
-  width: 4px;
-  height: 10px;
-  border-radius: 5px;
-  background: var(--blue2);
-  box-shadow: 0 0 9px var(--blue);
-  animation: voiceWave .55s infinite alternate ease-in-out;
-}
-
-.voice-orb span:nth-child(2) { animation-delay: .1s; }
-.voice-orb span:nth-child(3) { animation-delay: .2s; }
-.voice-orb span:nth-child(4) { animation-delay: .3s; }
-.voice-orb span:nth-child(5) { animation-delay: .4s; }
-
-@keyframes voiceWave {
-  to { height: 29px; }
-}
-
-/* MODALS */
-
-.modal-overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: #000b;
-  backdrop-filter: blur(8px);
-  align-items: center;
-  justify-content: center;
-  padding: 15px;
-}
-
-.modal-overlay.active {
-  display: flex;
-}
-
-.modal {
-  width: 100%;
-  max-width: 440px;
-  max-height: 90dvh;
-  overflow-y: auto;
-  background: #0b1423;
-  border: 1px solid #234064;
-  border-radius: 18px;
-  padding: 22px;
-  box-shadow: 0 0 45px #087cff22;
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 20px;
-}
-
-.modal-header h2 {
-  font-size: 19px;
-  margin: 0;
-}
-
-.setting-group {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  margin-bottom: 17px;
-}
-
-.setting-group label {
-  font-size: 12px;
-  color: #b9c9dd;
-}
-
-.setting-group select, #searchInput {
-  width: 100%;
-  border: 1px solid var(--border);
-  background: #101e32;
-  color: white;
-  border-radius: 9px;
-  padding: 12px;
-  outline: none;
-}
-
-.setting-group input[type="range"] {
-  accent-color: var(--blue);
-}
-
-.setting-switch {
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.setting-switch input {
-  accent-color: var(--blue);
-  width: 18px;
-  height: 18px;
-}
-
-.modal-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  margin-top: 22px;
-}
-
-.primary-btn, .secondary-btn {
-  border-radius: 9px;
-  padding: 12px;
-  border: 1px solid var(--border);
-}
-
-.primary-btn {
-  background: linear-gradient(110deg, #087cff, #00aaff);
-  color: white;
-  border: 0;
-  font-weight: bold;
-}
-
-.secondary-btn {
-  background: #101e32;
-  color: #c8d7eb;
-}
-
-.search-results {
-  margin-top: 15px;
-}
-
-.toast {
-  position: fixed;
-  bottom: 25px;
-  left: 50%;
-  transform: translate(-50%, 20px);
-  background: #10223b;
-  border: 1px solid var(--blue);
-  color: white;
-  border-radius: 10px;
-  padding: 12px 18px;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 200;
-  transition: .25s;
-}
-
-.toast.show {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-/* LIGHT THEME */
-
-body.light {
-  --bg: #f3f7fc;
-  --panel: #fff;
-  --panel2: #eaf1fa;
-  --border: #d7e2ef;
-  --text: #17243a;
-  --muted: #66758c;
-  --user: #e0efff;
-  background: var(--bg);
-}
-
-body.light .sidebar,
-body.light .topbar,
-body.light .modal,
-body.light .composer,
-body.light .suggestion,
-body.light .setting-group select,
-body.light #searchInput {
-  background: #fff;
-}
-
-body.light .main {
-  background: radial-gradient(ellipse at 50% 0%, #d9eaff, transparent 55%), var(--bg);
-}
-
-body.light .message.assistant .message-content {
-  border-color: var(--border);
-}
-
-body.light .composer textarea {
-  color: var(--text);
-}
-
-body.light .composer-btn,
-body.light .sidebar-action,
-body.light .history button {
-  color: #42536b;
-}
-
-/* FONT SIZE */
-
-body.font-small .message-content { font-size: 12px; }
-body.font-medium .message-content { font-size: 14px; }
-body.font-large .message-content { font-size: 17px; }
-
-/* MOBILE */
-
-@media (max-width: 700px) {
-  .sidebar {
-    position: fixed;
-    inset: 0 auto 0 0;
-    width: min(290px, 85vw);
-    transform: translateX(-105%);
-    transition: transform .25s ease;
-    box-shadow: none;
-  }
-
-  .sidebar.open {
-    transform: translateX(0);
-    box-shadow: 15px 0 50px #0009;
-  }
-
-  .close-sidebar {
-    display: block !important;
-  }
-
-  .topbar {
-    padding: 0 12px;
-    height: 58px;
-    min-height: 58px;
-  }
-
-  .chat-area {
-    padding: 18px 13px;
-  }
-
-  .welcome h1 {
-    font-size: 29px;
-  }
-
-  .suggestions {
-    gap: 8px;
-  }
-
-  .suggestion {
-    padding: 12px 9px;
-  }
-
-  .composer-area {
-    padding: 8px 10px 12px;
-  }
-
-  .composer {
-    gap: 4px;
-    padding: 7px;
-    border-radius: 15px;
-  }
-
-  .composer textarea {
-    font-size: 13px;
-  }
-
-  .composer-btn {
-    width: 30px;
-    height: 34px;
-    font-size: 15px;
-  }
-
-  .send-btn {
-    width: 35px;
-    height: 35px;
-  }
-
-  .message-content {
-    max-width: 90%;
-  }
-
-  .disclaimer {
-    font-size: 9px;
+"use strict";
+
+/* =========================================
+   SOPHIA AI — APPLICATION PRINCIPALE
+   Version : 2.0
+========================================= */
+
+const API_URL = "https://sophia-ai.jnyvenermacenat.workers.dev/api/chat";
+
+const STORAGE_KEY = "sophia_chats";
+const SETTINGS_KEY = "sophia_settings";
+
+const $ = id => document.getElementById(id);
+
+/* =========================================
+   ÉLÉMENTS HTML
+========================================= */
+
+const el = {
+  sidebar: $("sidebar"),
+  menuButton: $("menuButton"),
+  closeSidebar: $("closeSidebar"),
+  newChat: $("newChat"),
+  history: $("history"),
+  searchChats: $("searchChats"),
+  settingsButton: $("settingsButton"),
+
+  conversation: $("conversation"),
+  welcome: $("welcome"),
+  messages: $("messages"),
+  typingIndicator: $("typingIndicator"),
+
+  chatForm: $("chatForm"),
+  messageInput: $("messageInput"),
+  sendButton: $("sendButton"),
+
+  fileInput: $("fileInput"),
+  cameraInput: $("cameraInput"),
+  galleryButton: $("galleryButton"),
+  cameraButton: $("cameraButton"),
+  imagePreview: $("imagePreview"),
+  previewImage: $("previewImage"),
+  removeImage: $("removeImage"),
+
+  voiceButton: $("voiceButton"),
+  soundButton: $("soundButton"),
+  voiceStatus: $("voiceStatus"),
+  voiceStatusText: $("voiceStatusText"),
+
+  settingsModal: $("settingsModal"),
+  closeSettings: $("closeSettings"),
+  themeSelect: $("themeSelect"),
+  fontSizeSelect: $("fontSizeSelect"),
+  languageSelect: $("languageSelect"),
+  voiceSelect: $("voiceSelect"),
+  voiceRate: $("voiceRate"),
+  testVoice: $("testVoice"),
+  speechToggle: $("speechToggle"),
+  enterToSend: $("enterToSend"),
+  deleteHistory: $("deleteHistory"),
+  resetSettings: $("resetSettings"),
+  saveSettings: $("saveSettings"),
+
+  searchModal: $("searchModal"),
+  closeSearch: $("closeSearch"),
+  searchInput: $("searchInput"),
+  searchResults: $("searchResults"),
+
+  toast: $("toast")
+};
+
+/* =========================================
+   DONNÉES
+========================================= */
+
+let chats = [];
+let currentChatId = null;
+let selectedImage = null;
+let isWaiting = false;
+let recognition = null;
+let isListening = false;
+let toastTimer = null;
+
+const DEFAULT_SETTINGS = {
+  theme: "dark",
+  fontSize: "medium",
+  language: "fr",
+  voice: "",
+  voiceRate: 1,
+  speech: true,
+  enterToSend: true
+};
+
+let settings = { ...DEFAULT_SETTINGS };
+
+/* =========================================
+   OUTILS
+========================================= */
+
+function createId() {
+  return Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 8);
+}
+
+function safeParse(value, fallback) {
+  try {
+    return JSON.parse(value) ?? fallback;
+  } catch {
+    return fallback;
   }
 }
 
-@media (max-width: 380px) {
-  .suggestion {
-    grid-template-columns: 23px 1fr;
-  }
-
-  .suggestion small {
-    font-size: 10px;
-  }
-
-  .composer-btn {
-    width: 27px;
+function saveChats() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+  } catch (error) {
+    console.error("Erreur sauvegarde conversations :", error);
   }
 }
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (error) {
+    console.error("Erreur sauvegarde paramètres :", error);
+  }
+}
+
+function loadData() {
+  chats = safeParse(
+    localStorage.getItem(STORAGE_KEY),
+    []
+  );
+
+  settings = {
+    ...DEFAULT_SETTINGS,
+    ...safeParse(
+      localStorage.getItem(SETTINGS_KEY),
+      {}
+    )
+  };
+
+  if (!Array.isArray(chats)) chats = [];
+}
+
+/* =========================================
+   NOTIFICATIONS
+========================================= */
+
+function showToast(message) {
+  if (!el.toast) return;
+
+  el.toast.textContent = message;
+  el.toast.classList.add("show");
+
+  clearTimeout(toastTimer);
+
+  toastTimer = setTimeout(() => {
+    el.toast.classList.remove("show");
+  }, 3000);
+}
+
+/* =========================================
+   TEXTE
+========================================= */
+
+function cleanText(text) {
+  return String(text || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/!\[.*?\]\(.*?\)/g, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/^#{1,6}\s*/gm, "")
+    .replace(/(\*\*|__)(.*?)\1/g, "$2")
+    .replace(/(\*|_)(.*?)\1/g, "$2")
+    .replace(/~~(.*?)~~/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/^\s*[-*+]\s+/gm, "")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/[ \t]+/g, " ")
+    .trim();
+}
+
+/* =========================================
+   CONVERSATIONS
+========================================= */
+
+function createChat() {
+  const chat = {
+    id: createId(),
+    title: "Nouvelle conversation",
+    messages: [],
+    createdAt: Date.now(),
+    updatedAt: Date.now()
+  };
+
+  chats.unshift(chat);
+  currentChatId = chat.id;
+
+  saveChats();
+  renderHistory();
+  renderMessages();
+
+  if (el.welcome) el.welcome.hidden = false;
+  if (el.messages) el.messages.innerHTML = "";
+
+  closeSidebar();
+  el.messageInput?.focus();
+}
+
+function getCurrentChat() {
+  return chats.find(chat => chat.id === currentChatId);
+}
+
+function updateChatTitle(chat) {
+  if (chat.title !== "Nouvelle conversation") return;
+
+  const firstMessage = chat.messages.find(
+    message => message.role === "user"
+  );
+
+  if (firstMessage) {
+    chat.title = firstMessage.content
+      .slice(0, 40) || "Nouvelle conversation";
+  }
+}
+
+function deleteChat(id) {
+  chats = chats.filter(chat => chat.id !== id);
+
+  if (currentChatId === id) {
+    currentChatId = chats[0]?.id || null;
+  }
+
+  if (!currentChatId) {
+    createChat();
+    return;
+  }
+
+  saveChats();
+  renderHistory();
+  renderMessages();
+}
+
+function renderHistory(filter = "") {
+  if (!el.history) return;
+
+  el.history.innerHTML = "";
+
+  const filtered = chats.filter(chat =>
+    chat.title.toLowerCase().includes(filter.toLowerCase())
+  );
+
+  filtered.forEach(chat => {
+    const item = document.createElement("div");
+    item.className = "history-item";
+
+    if (chat.id === currentChatId) {
+      item.classList.add("active");
+    }
+
+    const title = document.createElement("span");
+    title.textContent = chat.title;
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.title = "Supprimer";
+
+    remove.addEventListener("click", event => {
+      event.stopPropagation();
+
+      if (confirm("Supprimer cette conversation ?")) {
+        deleteChat(chat.id);
+      }
+    });
+
+    item.append(title, remove);
+
+    item.addEventListener("click", () => {
+      currentChatId = chat.id;
+      renderHistory();
+      renderMessages();
+      closeSidebar();
+    });
+
+    el.history.appendChild(item);
+  });
+}
+
+/* =========================================
+   AFFICHAGE DES MESSAGES
+========================================= */
+
+function renderMessages() {
+  if (!el.messages) return;
+
+  const chat = getCurrentChat();
+
+  el.messages.innerHTML = "";
+
+  const hasMessages = !!chat?.messages.length;
+
+  if (el.welcome) {
+    el.welcome.hidden = hasMessages;
+  }
+
+  if (!chat) return;
+
+  chat.messages.forEach(message => {
+    addMessageToDOM(message.role, message.content, false);
+  });
+}
+
+function addMessageToDOM(role, content, animate = true) {
+  if (!el.messages) return;
+
+  const wrapper = document.createElement("div");
+  wrapper.className = `message ${role}`;
+
+  if (animate) wrapper.classList.add("message-animate");
+
+  const avatar = document.createElement("div");
+  avatar.className = "message-avatar";
+  avatar.textContent = role === "assistant" ? "S" : "Y";
+
+  const body = document.createElement("div");
+  body.className = "message-content";
+
+  const text = document.createElement("div");
+  text.className = "message-text";
+  text.textContent = content;
+
+  body.appendChild(text);
+  wrapper.append(avatar, body);
+
+  el.messages.appendChild(wrapper);
+
+  el.messages.scrollTop = el.messages.scrollHeight;
+}
+
+/* =========================================
+   INDICATEUR DE RÉPONSE
+========================================= */
+
+function showTyping(show) {
+  if (el.typingIndicator) {
+    el.typingIndicator.hidden = !show;
+  }
+
+  if (el.sendButton) {
+    el.sendButton.disabled = show;
+  }
+}
+
+/* =========================================
+   LANGUES
+========================================= */
+
+function getLanguageName(language) {
+  const languages = {
+    fr: "français",
+    en: "anglais",
+    ht: "créole haïtien",
+    es: "espagnol"
+  };
+
+  return languages[language] || "français";
+}
+
+/* =========================================
+   MÉTÉO
+========================================= */
+
+function isWeatherQuestion(text) {
+  return /\b(météo|temps qu'il fait|temperature|température|pluie|pleut|orage|vent|weather|forecast|clima|lapli|tanperati)\b/i
+    .test(text);
+}
+
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Géolocalisation non disponible."));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      position => resolve(position.coords),
+      error => reject(error),
+      {
+        enableHighAccuracy: false,
+        timeout: 15000,
+        maximumAge: 300000
+      }
+    );
+  });
+}
+
+function describeWeather(code) {
+  const descriptions = {
+    0: "ciel dégagé",
+    1: "principalement dégagé",
+    2: "partiellement nuageux",
+    3: "couvert",
+    45: "brouillard",
+    48: "brouillard givrant",
+    51: "bruine légère",
+    53: "bruine modérée",
+    55: "bruine forte",
+    61: "pluie légère",
+    63: "pluie modérée",
+    65: "pluie forte",
+    71: "neige légère",
+    73: "neige modérée",
+    75: "neige forte",
+    80: "averses légères",
+    81: "averses modérées",
+    82: "averses fortes",
+    95: "orage",
+    96: "orage avec grêle légère",
+    99: "orage avec grêle forte"
+  };
+
+  return descriptions[code] || "conditions météorologiques variables";
+}
+
+async function getWeatherContext() {
+  try {
+    const coords = await getPosition();
+
+    const url = new URL(
+      "https://api.open-meteo.com/v1/forecast"
+    );
+
+    url.search = new URLSearchParams({
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      current: [
+        "temperature_2m",
+        "relative_humidity_2m",
+        "apparent_temperature",
+        "precipitation",
+        "weather_code",
+        "wind_speed_10m"
+      ].join(","),
+      daily: [
+        "weather_code",
+        "temperature_2m_max",
+        "temperature_2m_min",
+        "precipitation_probability_max"
+      ].join(","),
+      forecast_days: "3",
+      timezone: "auto"
+    });
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error("Impossible de récupérer la météo.");
+    }
+
+    const data = await response.json();
+    const current = data.current;
+    const daily = data.daily;
+
+    return `
+INFORMATIONS MÉTÉOROLOGIQUES ACTUELLES :
+Température : ${current.temperature_2m} °C.
+Ressenti : ${current.apparent_temperature} °C.
+Conditions : ${describeWeather(current.weather_code)}.
+Humidité : ${current.relative_humidity_2m} %.
+Vent : ${current.wind_speed_10m} km/h.
+Précipitations : ${current.precipitation} mm.
+
+PRÉVISIONS :
+${daily.time.map((date, index) =>
+  `${date} : ${describeWeather(daily.weather_code[index])},
+minimum ${daily.temperature_2m_min[index]} °C,
+maximum ${daily.temperature_2m_max[index]} °C,
+probabilité de pluie ${daily.precipitation_probability_max[index]} %.`
+).join("\n")}
+
+Utilise ces données pour répondre clairement.
+Ne prétends pas connaître une donnée absente.
+    `.trim();
+
+  } catch (error) {
+    console.error("Météo :", error);
+
+    return `
+La météo n'a pas pu être récupérée.
+Explique à l'utilisateur qu'il doit autoriser
+la localisation et vérifier sa connexion Internet.
+    `.trim();
+  }
+}
+
+/* =========================================
+   PROMPT SOPHIA
+========================================= */
+
+function getSystemPrompt(weatherContext = "") {
+  return `
+Tu es SOPHIA AI, une assistante intelligente, naturelle,
+utile, respectueuse et multilingue.
+
+IDENTITÉ :
+- Ton nom est SOPHIA.
+- Tu es une intelligence artificielle.
+- Tu communiques naturellement.
+- Tu aides dans les études, les sciences,
+  la technologie et la vie quotidienne.
+
+LANGUE :
+Réponds en ${getLanguageName(settings.language)}.
+Adapte-toi si l'utilisateur demande une autre langue.
+
+COMPORTEMENT :
+- Donne des réponses claires et précises.
+- Explique les sujets difficiles simplement.
+- Ne répète pas inutilement les questions.
+- Ne prétends jamais avoir effectué une action
+  que tu n'as pas réellement effectuée.
+- Si tu ne connais pas une information,
+  dis-le honnêtement.
+- N'invente pas de sources ni de faits.
+- N'utilise pas excessivement les emojis.
+- Ne lis pas à voix haute les symboles Markdown.
+- N'annonce pas les titres avec des caractères spéciaux.
+
+MÉTÉO :
+${weatherContext || "Aucune donnée météo supplémentaire."}
+
+IMPORTANT :
+Tu n'as pas automatiquement accès à Internet,
+aux fichiers du téléphone ou à ses applications.
+Ne prétends pas pouvoir les contrôler.
+  `.trim();
+}
+
+/* =========================================
+   APPEL DE L'IA
+========================================= */
+
+async function askSophia(weatherContext = "") {
+  const chat = getCurrentChat();
+
+  if (!chat) {
+    throw new Error("Aucune conversation active.");
+  }
+
+  const messages = [
+    {
+      role: "system",
+      content: getSystemPrompt(weatherContext)
+    },
+    ...chat.messages.slice(-30).map(message => ({
+      role: message.role,
+      content: message.content
+    }))
+  ];
+
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ messages })
+  });
+
+  if (!response.ok) {
+    throw new Error(
+      `Erreur du serveur : ${response.status}`
+    );
+  }
+
+  const data = await response.json();
+
+  const reply =
+    data.reply ||
+    data.response ||
+    data.message ||
+    data.choices?.[0]?.message?.content;
+
+  if (!reply || typeof reply !== "string") {
+    throw new Error("La réponse de SOPHIA est vide.");
+  }
+
+  return reply.trim();
+}
+
+/* =========================================
+   ENVOI DES MESSAGES
+========================================= */
+
+async function sendMessage(text) {
+  const content = String(text || "").trim();
+
+  if (!content || isWaiting) return;
+
+  if (!currentChatId) createChat();
+
+  const chat = getCurrentChat();
+
+  if (!chat) return;
+
+  chat.messages.push({
+    role: "user",
+    content,
+    timestamp: Date.now()
+  });
+
+  chat.updatedAt = Date.now();
+
+  updateChatTitle(chat);
+  saveChats();
+  renderHistory();
+
+  addMessageToDOM("user", content);
+
+  if (el.messageInput) {
+    el.messageInput.value = "";
+    el.messageInput.style.height = "auto";
+  }
+
+  clearSelectedImage();
+
+  isWaiting = true;
+  showTyping(true);
+
+  try {
+    let weatherContext = "";
+
+    if (isWeatherQuestion(content)) {
+      weatherContext = await getWeatherContext();
+    }
+
+    const reply = await askSophia(weatherContext);
+
+    chat.messages.push({
+      role: "assistant",
+      content: reply,
+      timestamp: Date.now()
+    });
+
+    chat.updatedAt = Date.now();
+
+    saveChats();
+
+    addMessageToDOM("assistant", reply);
+
+    if (settings.speech) {
+      speak(reply);
+    }
+
+  } catch (error) {
+    console.error(error);
+
+    const errorMessage =
+      "Je rencontre un problème de connexion. Vérifie Internet et réessaie.";
+
+    addMessageToDOM("assistant", errorMessage);
+
+    showToast(error.message || "Erreur de connexion.");
+
+  } finally {
+    isWaiting = false;
+    showTyping(false);
+    el.messageInput?.focus();
+  }
+}
+
+/* =========================================
+   VOIX DE SOPHIA
+========================================= */
+
+function getAvailableVoices() {
+  return window.speechSynthesis
+    ? speechSynthesis.getVoices()
+    : [];
+}
+
+function loadVoices() {
+  if (!el.voiceSelect) return;
+
+  const voices = getAvailableVoices();
+
+  el.voiceSelect.innerHTML = "";
+
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "";
+  defaultOption.textContent = "Voix automatique";
+
+  el.voiceSelect.appendChild(defaultOption);
+
+  voices.forEach(voice => {
+    const option = document.createElement("option");
+
+    option.value = voice.name;
+    option.textContent = `${voice.name} (${voice.lang})`;
+
+    el.voiceSelect.appendChild(option);
+  });
+
+  el.voiceSelect.value = settings.voice || "";
+}
+
+function speak(text) {
+  if (!window.speechSynthesis || !settings.speech) return;
+
+  speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(
+    cleanText(text)
+  );
+
+  const voices = getAvailableVoices();
+
+  const selectedVoice = voices.find(
+    voice => voice.name === settings.voice
+  );
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  } else {
+    utterance.lang =
+      settings.language === "ht"
+        ? "fr-HT"
+        : settings.language === "en"
+          ? "en-US"
+          : settings.language === "es"
+            ? "es-ES"
+            : "fr-FR";
+  }
+
+  utterance.rate = Number(settings.voiceRate) || 1;
+
+  utterance.onstart = () => {
+    document.body.classList.add("sophia-speaking");
+  };
+
+  utterance.onend = () => {
+    document.body.classList.remove("sophia-speaking");
+  };
+
+  utterance.onerror = () => {
+    document.body.classList.remove("sophia-speaking");
+  };
+
+  speechSynthesis.speak(utterance);
+}
+
+/* =========================================
+   RECONNAISSANCE VOCALE
+========================================= */
+
+function initializeRecognition() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    if (el.voiceButton) {
+      el.voiceButton.disabled = true;
+      el.voiceButton.title = "Reconnaissance vocale non disponible";
+    }
+
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.lang =
+    settings.language === "en"
+      ? "en-US"
+      : settings.language === "ht"
+        ? "fr-FR"
+        : settings.language === "es"
+          ? "es-ES"
+          : "fr-FR";
+
+  recognition.onstart = () => {
+    isListening = true;
+    el.voiceStatus?.classList.add("active");
+
+    if (el.voiceStatusText) {
+      el.voiceStatusText.textContent = "Je vous écoute...";
+    }
+  };
+
+  recognition.onresult = event => {
+    const transcript =
+      event.results[0][0].transcript;
+
+    if (el.messageInput) {
+      el.messageInput.value = transcript;
+      el.messageInput.focus();
+    }
+  };
+
+  recognition.onerror = event => {
+    console.error("Reconnaissance vocale :", event.error);
+    showToast("La reconnaissance vocale a échoué.");
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    el.voiceStatus?.classList.remove("active");
+
+    if (el.voiceStatusText) {
+      el.voiceStatusText.textContent = "";
+    }
+  };
+}
+
+function toggleRecognition() {
+  if (!recognition) {
+    showToast("Microphone non disponible.");
+    return;
+  }
+
+  if (isListening) {
+    recognition.stop();
+  } else {
+    recognition.lang =
+      settings.language === "en"
+        ? "en-US"
+        : settings.language === "ht"
+          ? "fr-FR"
+          : settings.language === "es"
+            ? "es-ES"
+            : "fr-FR";
+
+    recognition.start();
+  }
+}
+
+/* =========================================
+   IMAGES — APERÇU LOCAL
+========================================= */
+
+function previewImage(file) {
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    showToast("Choisis un fichier image.");
+    return;
+  }
+
+  selectedImage = file;
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    if (el.previewImage) {
+      el.previewImage.src = reader.result;
+    }
+
+    if (el.imagePreview) {
+      el.imagePreview.hidden = false;
+    }
+  };
+
+  reader.readAsDataURL(file);
+
+  showToast(
+    "Image sélectionnée. L'analyse d'image doit encore être ajoutée au Worker."
+  );
+}
+
+function clearSelectedImage() {
+  selectedImage = null;
+
+  if (el.fileInput) el.fileInput.value = "";
+  if (el.cameraInput) el.cameraInput.value = "";
+
+  if (el.previewImage) {
+    el.previewImage.removeAttribute("src");
+  }
+
+  if (el.imagePreview) {
+    el.imagePreview.hidden = true;
+  }
+}
+
+/* =========================================
+   PARAMÈTRES
+========================================= */
+
+function applySettings() {
+  document.body.dataset.theme = settings.theme;
+  document.body.dataset.fontSize = settings.fontSize;
+
+  if (el.themeSelect) {
+    el.themeSelect.value = settings.theme;
+  }
+
+  if (el.fontSizeSelect) {
+    el.fontSizeSelect.value = settings.fontSize;
+  }
+
+  if (el.languageSelect) {
+    el.languageSelect.value = settings.language;
+  }
+
+  if (el.voiceRate) {
+    el.voiceRate.value = settings.voiceRate;
+  }
+
+  if (el.speechToggle) {
+    el.speechToggle.checked = settings.speech;
+  }
+
+  if (el.enterToSend) {
+    el.enterToSend.checked = settings.enterToSend;
+  }
+
+  loadVoices();
+}
+
+function readSettings() {
+  settings.theme = el.themeSelect?.value || "dark";
+  settings.fontSize = el.fontSizeSelect?.value || "medium";
+  settings.language = el.languageSelect?.value || "fr";
+  settings.voice = el.voiceSelect?.value || "";
+  settings.voiceRate = Number(el.voiceRate?.value || 1);
+  settings.speech = el.speechToggle?.checked ?? true;
+  settings.enterToSend = el.enterToSend?.checked ?? true;
+
+  saveSettings();
+  applySettings();
+
+  if (recognition) {
+    recognition.lang =
+      settings.language === "en"
+        ? "en-US"
+        : settings.language === "ht"
+          ? "fr-FR"
+          : settings.language === "es"
+            ? "es-ES"
+            : "fr-FR";
+  }
+
+  showToast("Paramètres enregistrés.");
+}
+
+function resetSettings() {
+  if (!confirm("Réinitialiser les paramètres ?")) return;
+
+  settings = { ...DEFAULT_SETTINGS };
+
+  saveSettings();
+  applySettings();
+
+  showToast("Paramètres réinitialisés.");
+}
+
+function clearAllHistory() {
+  if (!confirm("Supprimer toutes les conversations ?")) return;
+
+  chats = [];
+  currentChatId = null;
+
+  saveChats();
+  createChat();
+
+  showToast("Historique supprimé.");
+}
+
+/* =========================================
+   MODALES
+========================================= */
+
+function openSettings() {
+  if (el.settingsModal) {
+    el.settingsModal.hidden = false;
+  }
+
+  applySettings();
+}
+
+function closeSettings() {
+  if (el.settingsModal) {
+    el.settingsModal.hidden = true;
+  }
+}
+
+function openSearch() {
+  if (el.searchModal) {
+    el.searchModal.hidden = false;
+  }
+
+  el.searchInput?.focus();
+}
+
+function closeSearch() {
+  if (el.searchModal) {
+    el.searchModal.hidden = true;
+  }
+}
+
+function searchHistory(query) {
+  if (!el.searchResults) return;
+
+  el.searchResults.innerHTML = "";
+
+  const q = query.toLowerCase().trim();
+
+  if (!q) return;
+
+  chats.forEach(chat => {
+    const matches = chat.messages.filter(message =>
+      message.content.toLowerCase().includes(q)
+    );
+
+    if (!matches.length) return;
+
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "search-result";
+
+    const title = document.createElement("strong");
+    title.textContent = chat.title;
+
+    const preview = document.createElement("span");
+    preview.textContent = matches[0].content.slice(0, 100);
+
+    item.append(title, preview);
+
+    item.addEventListener("click", () => {
+      currentChatId = chat.id;
+
+      renderMessages();
+      renderHistory();
+
+      closeSearch();
+      closeSidebar();
+    });
+
+    el.searchResults.appendChild(item);
+  });
+}
+
+/* =========================================
+   BARRE LATÉRALE
+========================================= */
+
+function openSidebar() {
+  el.sidebar?.classList.add("open");
+}
+
+function closeSidebar() {
+  el.sidebar?.classList.remove("open");
+}
+
+/* =========================================
+   ÉVÉNEMENTS
+========================================= */
+
+function initializeEvents() {
+
+  el.chatForm?.addEventListener("submit", event => {
+    event.preventDefault();
+    sendMessage(el.messageInput?.value);
+  });
+
+  el.messageInput?.addEventListener("keydown", event => {
+    if (
+      event.key === "Enter" &&
+      !event.shiftKey &&
+      settings.enterToSend
+    ) {
+      event.preventDefault();
+      el.chatForm?.requestSubmit();
+    }
+  });
+
+  el.messageInput?.addEventListener("input", () => {
+    el.messageInput.style.height = "auto";
+
+    el.messageInput.style.height =
+      Math.min(el.messageInput.scrollHeight, 180) + "px";
+  });
+
+  el.newChat?.addEventListener("click", createChat);
+
+  el.menuButton?.addEventListener("click", openSidebar);
+  el.closeSidebar?.addEventListener("click", closeSidebar);
+
+  el.settingsButton?.addEventListener("click", openSettings);
+  el.closeSettings?.addEventListener("click", closeSettings);
+
+  el.saveSettings?.addEventListener("click", () => {
+    readSettings();
+    closeSettings();
+  });
+
+  el.resetSettings?.addEventListener("click", resetSettings);
+  el.deleteHistory?.addEventListener("click", clearAllHistory);
+
+  el.searchChats?.addEventListener("click", openSearch);
+  el.closeSearch?.addEventListener("click", closeSearch);
+
+  el.searchInput?.addEventListener("input", event => {
+    searchHistory(event.target.value);
+  });
+
+  el.voiceButton?.addEventListener("click", toggleRecognition);
+
+  el.soundButton?.addEventListener("click", () => {
+    if (speechSynthesis.speaking) {
+      speechSynthesis.cancel();
+      document.body.classList.remove("sophia-speaking");
+    } else {
+      const chat = getCurrentChat();
+      const lastReply = chat?.messages
+        .filter(message => message.role === "assistant")
+        .at(-1);
+
+      if (lastReply) speak(lastReply.content);
+    }
+  });
+
+  el.galleryButton?.addEventListener("click", () => {
+    el.fileInput?.click();
+  });
+
+  el.cameraButton?.addEventListener("click", () => {
+    el.cameraInput?.click();
+  });
+
+  el.fileInput?.addEventListener("change", event => {
+    previewImage(event.target.files[0]);
+  });
+
+  el.cameraInput?.addEventListener("change", event => {
+    previewImage(event.target.files[0]);
+  });
+
+  el.removeImage?.addEventListener("click", clearSelectedImage);
+
+  el.suggestionButtons = document.querySelectorAll(".suggestion");
+
+  el.suggestionButtons.forEach(button => {
+    button.addEventListener("click", () => {
+      const prompt = button.dataset.prompt;
+
+      if (prompt) sendMessage(prompt);
+    });
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      closeSidebar();
+      closeSettings();
+      closeSearch();
+    }
+  });
+}
+
+/* =========================================
+   INITIALISATION
+========================================= */
+
+function initializeSophia() {
+  loadData();
+  applySettings();
+  initializeRecognition();
+  initializeEvents();
+
+  if (chats.length === 0) {
+    createChat();
+  } else {
+    currentChatId = chats[0].id;
+    renderHistory();
+    renderMessages();
+  }
+
+  if (window.speechSynthesis) {
+    speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  console.log("SOPHIA AI est initialisée.");
+}
+
+document.addEventListener("DOMContentLoaded", initializeSophia);
