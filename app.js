@@ -1,8 +1,9 @@
 "use strict";
 
-/* =====================================
+/* =========================================
    SOPHIA AI — APPLICATION PRINCIPALE
-===================================== */
+   Version : 2.0
+========================================= */
 
 const API_URL = "https://sophia-ai.jnyvenermacenat.workers.dev/api/chat";
 
@@ -10,6 +11,10 @@ const STORAGE_KEY = "sophia_chats";
 const SETTINGS_KEY = "sophia_settings";
 
 const $ = id => document.getElementById(id);
+
+/* =========================================
+   ÉLÉMENTS HTML
+========================================= */
 
 const el = {
   sidebar: $("sidebar"),
@@ -64,6 +69,18 @@ const el = {
   toast: $("toast")
 };
 
+/* =========================================
+   DONNÉES
+========================================= */
+
+let chats = [];
+let currentChatId = null;
+let selectedImage = null;
+let isWaiting = false;
+let recognition = null;
+let isListening = false;
+let toastTimer = null;
+
 const DEFAULT_SETTINGS = {
   theme: "dark",
   fontSize: "medium",
@@ -74,29 +91,21 @@ const DEFAULT_SETTINGS = {
   enterToSend: true
 };
 
-let chats = loadData(STORAGE_KEY, []);
-let settings = {
-  ...DEFAULT_SETTINGS,
-  ...loadData(SETTINGS_KEY, {})
-};
+let settings = { ...DEFAULT_SETTINGS };
 
-let currentChatId = null;
-let selectedImage = null;
-let isSending = false;
-let recognition = null;
-let isListening = false;
-let availableVoices = [];
+/* =========================================
+   OUTILS
+========================================= */
 
-/* =====================================
-   STORAGE
-===================================== */
+function createId() {
+  return Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 8);
+}
 
-function loadData(key, fallback) {
+function safeParse(value, fallback) {
   try {
-    const value = localStorage.getItem(key);
-    return value ? JSON.parse(value) : fallback;
-  } catch (error) {
-    console.error("Erreur de stockage :", error);
+    return JSON.parse(value) ?? fallback;
+  } catch {
     return fallback;
   }
 }
@@ -105,24 +114,38 @@ function saveChats() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
   } catch (error) {
-    showToast("Impossible de sauvegarder les conversations.");
+    console.error("Erreur sauvegarde conversations :", error);
   }
 }
 
-function saveSettingsData() {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (error) {
+    console.error("Erreur sauvegarde paramètres :", error);
+  }
 }
 
-function createId() {
-  return Date.now().toString(36) +
-    Math.random().toString(36).slice(2, 8);
+function loadData() {
+  chats = safeParse(
+    localStorage.getItem(STORAGE_KEY),
+    []
+  );
+
+  settings = {
+    ...DEFAULT_SETTINGS,
+    ...safeParse(
+      localStorage.getItem(SETTINGS_KEY),
+      {}
+    )
+  };
+
+  if (!Array.isArray(chats)) chats = [];
 }
 
-/* =====================================
+/* =========================================
    NOTIFICATIONS
-===================================== */
-
-let toastTimer;
+========================================= */
 
 function showToast(message) {
   if (!el.toast) return;
@@ -134,44 +157,40 @@ function showToast(message) {
 
   toastTimer = setTimeout(() => {
     el.toast.classList.remove("show");
-  }, 2800);
+  }, 3000);
 }
 
-/* =====================================
-   TEXT CLEANING
-===================================== */
+/* =========================================
+   TEXTE
+========================================= */
 
 function cleanText(text) {
   return String(text || "")
     .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`]*)`/g, "$1")
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+    .replace(/!\[.*?\]\(.*?\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/^#{1,6}\s*/gm, "")
     .replace(/(\*\*|__)(.*?)\1/g, "$2")
     .replace(/(\*|_)(.*?)\1/g, "$2")
     .replace(/~~(.*?)~~/g, "$1")
+    .replace(/`([^`]+)`/g, "$1")
     .replace(/^\s*[-*+]\s+/gm, "")
-    .replace(/^\s*\d+\.\s+/gm, "")
-    .replace(/[>#*_~`]/g, "")
-    .replace(/\n{3,}/g, "\n\n")
+    .replace(/^\s*>\s?/gm, "")
+    .replace(/[ \t]+/g, " ")
     .trim();
 }
 
-/* =====================================
-   CHAT MANAGEMENT
-===================================== */
-
-function getCurrentChat() {
-  return chats.find(chat => chat.id === currentChatId);
-}
+/* =========================================
+   CONVERSATIONS
+========================================= */
 
 function createChat() {
   const chat = {
     id: createId(),
     title: "Nouvelle conversation",
     messages: [],
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    updatedAt: Date.now()
   };
 
   chats.unshift(chat);
@@ -181,386 +200,358 @@ function createChat() {
   renderHistory();
   renderMessages();
 
-  if (el.messageInput) {
-    el.messageInput.focus();
-  }
+  if (el.welcome) el.welcome.hidden = false;
+  if (el.messages) el.messages.innerHTML = "";
 
-  closeSidebarMobile();
+  closeSidebar();
+  el.messageInput?.focus();
 }
 
-function selectChat(id) {
-  const chat = chats.find(item => item.id === id);
-  if (!chat) return;
+function getCurrentChat() {
+  return chats.find(chat => chat.id === currentChatId);
+}
 
-  currentChatId = id;
+function updateChatTitle(chat) {
+  if (chat.title !== "Nouvelle conversation") return;
 
-  renderHistory();
-  renderMessages();
-  closeSidebarMobile();
+  const firstMessage = chat.messages.find(
+    message => message.role === "user"
+  );
+
+  if (firstMessage) {
+    chat.title = firstMessage.content
+      .slice(0, 40) || "Nouvelle conversation";
+  }
 }
 
 function deleteChat(id) {
   chats = chats.filter(chat => chat.id !== id);
 
   if (currentChatId === id) {
-    currentChatId = chats.length ? chats[0].id : null;
+    currentChatId = chats[0]?.id || null;
   }
-
-  saveChats();
 
   if (!currentChatId) {
     createChat();
-  } else {
-    renderHistory();
-    renderMessages();
+    return;
   }
+
+  saveChats();
+  renderHistory();
+  renderMessages();
 }
 
-function updateChatTitle(chat) {
-  const firstUserMessage = chat.messages.find(
-    message => message.role === "user"
-  );
-
-  if (firstUserMessage) {
-    chat.title = firstUserMessage.content
-      .replace(/\s+/g, " ")
-      .slice(0, 35);
-
-    if (firstUserMessage.content.length > 35) {
-      chat.title += "...";
-    }
-  }
-}
-
-/* =====================================
-   DISPLAY HISTORY
-===================================== */
-
-function renderHistory() {
+function renderHistory(filter = "") {
   if (!el.history) return;
 
   el.history.innerHTML = "";
 
-  chats.forEach(chat => {
-    const button = document.createElement("button");
+  const filtered = chats.filter(chat =>
+    chat.title.toLowerCase().includes(filter.toLowerCase())
+  );
 
-    button.type = "button";
-    button.textContent = chat.title || "Conversation";
-    button.classList.toggle(
-      "active",
-      chat.id === currentChatId
-    );
+  filtered.forEach(chat => {
+    const item = document.createElement("div");
+    item.className = "history-item";
 
-    button.addEventListener("click", () => {
-      selectChat(chat.id);
+    if (chat.id === currentChatId) {
+      item.classList.add("active");
+    }
+
+    const title = document.createElement("span");
+    title.textContent = chat.title;
+
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "×";
+    remove.title = "Supprimer";
+
+    remove.addEventListener("click", event => {
+      event.stopPropagation();
+
+      if (confirm("Supprimer cette conversation ?")) {
+        deleteChat(chat.id);
+      }
     });
 
-    el.history.appendChild(button);
+    item.append(title, remove);
+
+    item.addEventListener("click", () => {
+      currentChatId = chat.id;
+      renderHistory();
+      renderMessages();
+      closeSidebar();
+    });
+
+    el.history.appendChild(item);
   });
 }
 
-/* =====================================
-   DISPLAY MESSAGES
-===================================== */
+/* =========================================
+   AFFICHAGE DES MESSAGES
+========================================= */
 
 function renderMessages() {
-  const chat = getCurrentChat();
-
   if (!el.messages) return;
+
+  const chat = getCurrentChat();
 
   el.messages.innerHTML = "";
 
-  const hasMessages = chat && chat.messages.length > 0;
+  const hasMessages = !!chat?.messages.length;
 
   if (el.welcome) {
-    el.welcome.style.display = hasMessages ? "none" : "flex";
+    el.welcome.hidden = hasMessages;
   }
 
   if (!chat) return;
 
   chat.messages.forEach(message => {
-    addMessageToScreen(message.role, message.content);
-  });
-
-  scrollToBottom();
-}
-
-function addMessageToScreen(role, content) {
-  const message = document.createElement("div");
-
-  message.className = `message ${role}`;
-
-  if (role === "assistant") {
-    const avatar = document.createElement("div");
-    avatar.className = "message-avatar";
-    avatar.textContent = "S";
-
-    const bubble = document.createElement("div");
-    bubble.className = "message-content";
-    bubble.textContent = cleanText(content);
-
-    message.append(avatar, bubble);
-  } else {
-    const bubble = document.createElement("div");
-    bubble.className = "message-content";
-    bubble.textContent = content;
-
-    message.appendChild(bubble);
-  }
-
-  el.messages.appendChild(message);
-}
-
-function scrollToBottom() {
-  if (!el.conversation) return;
-
-  requestAnimationFrame(() => {
-    el.conversation.scrollTop =
-      el.conversation.scrollHeight;
+    addMessageToDOM(message.role, message.content, false);
   });
 }
 
-/* =====================================
-   SOPHIA THINKING ANIMATION
-===================================== */
+function addMessageToDOM(role, content, animate = true) {
+  if (!el.messages) return;
 
-function setThinking(active) {
+  const wrapper = document.createElement("div");
+  wrapper.className = `message ${role}`;
+
+  if (animate) wrapper.classList.add("message-animate");
+
+  const avatar = document.createElement("div");
+  avatar.className = "message-avatar";
+  avatar.textContent = role === "assistant" ? "S" : "Y";
+
+  const body = document.createElement("div");
+  body.className = "message-content";
+
+  const text = document.createElement("div");
+  text.className = "message-text";
+  text.textContent = content;
+
+  body.appendChild(text);
+  wrapper.append(avatar, body);
+
+  el.messages.appendChild(wrapper);
+
+  el.messages.scrollTop = el.messages.scrollHeight;
+}
+
+/* =========================================
+   INDICATEUR DE RÉPONSE
+========================================= */
+
+function showTyping(show) {
   if (el.typingIndicator) {
-    el.typingIndicator.hidden = !active;
+    el.typingIndicator.hidden = !show;
   }
 
-  scrollToBottom();
-}
-
-/* =====================================
-   VOICE ANIMATION
-===================================== */
-
-function setSpeaking(active) {
-  if (el.voiceStatus) {
-    el.voiceStatus.hidden = !active;
-  }
-
-  if (el.voiceStatusText) {
-    el.voiceStatusText.textContent = active
-      ? "SOPHIA parle..."
-      : "";
-  }
-
-  if (el.soundButton) {
-    el.soundButton.classList.toggle("speaking", active);
+  if (el.sendButton) {
+    el.sendButton.disabled = show;
   }
 }
 
-/* =====================================
-   VOICE OUTPUT
-===================================== */
+/* =========================================
+   LANGUES
+========================================= */
 
-function loadVoices() {
-  if (!("speechSynthesis" in window)) return;
-
-  availableVoices = speechSynthesis.getVoices();
-
-  if (!el.voiceSelect) return;
-
-  const previousVoice = settings.voice;
-
-  el.voiceSelect.innerHTML =
-    '<option value="">Voix par défaut</option>';
-
-  availableVoices.forEach((voice, index) => {
-    const option = document.createElement("option");
-
-    option.value = voice.name;
-    option.textContent =
-      `${voice.name} (${voice.lang})`;
-
-    el.voiceSelect.appendChild(option);
-  });
-
-  el.voiceSelect.value = previousVoice;
-}
-
-function getLanguageCode() {
+function getLanguageName(language) {
   const languages = {
-    fr: "fr-FR",
-    en: "en-US",
-    ht: "ht-HT",
-    es: "es-ES"
-  };
-
-  return languages[settings.language] || "fr-FR";
-}
-
-function speak(text) {
-  if (!settings.speech) return;
-
-  if (!("speechSynthesis" in window)) {
-    showToast("La synthèse vocale n'est pas disponible.");
-    return;
-  }
-
-  speechSynthesis.cancel();
-
-  const readableText = cleanText(text);
-  if (!readableText) return;
-
-  const utterance = new SpeechSynthesisUtterance(
-    readableText
-  );
-
-  utterance.lang = getLanguageCode();
-  utterance.rate = Number(settings.voiceRate) || 1;
-  utterance.pitch = 1.05;
-
-  const chosenVoice = availableVoices.find(
-    voice => voice.name === settings.voice
-  );
-
-  if (chosenVoice) {
-    utterance.voice = chosenVoice;
-  }
-
-  utterance.onstart = () => {
-    setSpeaking(true);
-  };
-
-  utterance.onend = () => {
-    setSpeaking(false);
-  };
-
-  utterance.onerror = () => {
-    setSpeaking(false);
-  };
-
-  speechSynthesis.speak(utterance);
-}
-
-function stopSpeaking() {
-  if ("speechSynthesis" in window) {
-    speechSynthesis.cancel();
-  }
-
-  setSpeaking(false);
-}
-
-/* =====================================
-   VOICE INPUT
-===================================== */
-
-function setupRecognition() {
-  const SpeechRecognition =
-    window.SpeechRecognition ||
-    window.webkitSpeechRecognition;
-
-  if (!SpeechRecognition) {
-    recognition = null;
-    return;
-  }
-
-  recognition = new SpeechRecognition();
-  recognition.lang = getLanguageCode();
-  recognition.continuous = false;
-  recognition.interimResults = false;
-
-  recognition.onstart = () => {
-    isListening = true;
-
-    if (el.voiceButton) {
-      el.voiceButton.textContent = "●";
-      el.voiceButton.classList.add("listening");
-    }
-
-    showToast("Je vous écoute...");
-  };
-
-  recognition.onresult = event => {
-    const result = event.results[0][0].transcript;
-
-    if (el.messageInput) {
-      el.messageInput.value = result;
-      el.messageInput.focus();
-      resizeInput();
-    }
-  };
-
-  recognition.onerror = () => {
-    showToast("La reconnaissance vocale a rencontré un problème.");
-  };
-
-  recognition.onend = () => {
-    isListening = false;
-
-    if (el.voiceButton) {
-      el.voiceButton.textContent = "🎙";
-      el.voiceButton.classList.remove("listening");
-    }
-  };
-}
-
-function toggleListening() {
-  if (!recognition) {
-    showToast("La reconnaissance vocale n'est pas disponible sur ce navigateur.");
-    return;
-  }
-
-  if (isListening) {
-    recognition.stop();
-    return;
-  }
-
-  recognition.lang = getLanguageCode();
-
-  try {
-    recognition.start();
-  } catch (error) {
-    showToast("Impossible de démarrer le microphone.");
-  }
-}
-
-/* =====================================
-   API SOPHIA
-===================================== */
-
-function getSystemPrompt() {
-  const languageNames = {
     fr: "français",
     en: "anglais",
     ht: "créole haïtien",
     es: "espagnol"
   };
 
-  return `
-Tu es SOPHIA, une assistante IA intelligente, naturelle,
-respectueuse, chaleureuse et utile.
-
-Tu réponds principalement en ${languageNames[settings.language]}.
-Tu peux comprendre les autres langues.
-
-Tu dois :
-- Répondre clairement et naturellement.
-- Expliquer les sujets difficiles simplement.
-- Être honnête lorsque tu ne connais pas une réponse.
-- Ne jamais inventer des informations.
-- Éviter les symboles Markdown inutiles.
-- Ne pas annoncer que tu as des sentiments humains réels.
-- Adapter la longueur de tes réponses à la question.
-- Ne pas lire à voix haute les symboles de mise en forme.
-`;
+  return languages[language] || "français";
 }
 
-async function askSophia() {
+/* =========================================
+   MÉTÉO
+========================================= */
+
+function isWeatherQuestion(text) {
+  return /\b(météo|temps qu'il fait|temperature|température|pluie|pleut|orage|vent|weather|forecast|clima|lapli|tanperati)\b/i
+    .test(text);
+}
+
+function getPosition() {
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) {
+      reject(new Error("Géolocalisation non disponible."));
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      position => resolve(position.coords),
+      error => reject(error),
+      {
+        enableHighAccuracy: false,
+        timeout: 15000,
+        maximumAge: 300000
+      }
+    );
+  });
+}
+
+function describeWeather(code) {
+  const descriptions = {
+    0: "ciel dégagé",
+    1: "principalement dégagé",
+    2: "partiellement nuageux",
+    3: "couvert",
+    45: "brouillard",
+    48: "brouillard givrant",
+    51: "bruine légère",
+    53: "bruine modérée",
+    55: "bruine forte",
+    61: "pluie légère",
+    63: "pluie modérée",
+    65: "pluie forte",
+    71: "neige légère",
+    73: "neige modérée",
+    75: "neige forte",
+    80: "averses légères",
+    81: "averses modérées",
+    82: "averses fortes",
+    95: "orage",
+    96: "orage avec grêle légère",
+    99: "orage avec grêle forte"
+  };
+
+  return descriptions[code] || "conditions météorologiques variables";
+}
+
+async function getWeatherContext() {
+  try {
+    const coords = await getPosition();
+
+    const url = new URL(
+      "https://api.open-meteo.com/v1/forecast"
+    );
+
+    url.search = new URLSearchParams({
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      current: [
+        "temperature_2m",
+        "relative_humidity_2m",
+        "apparent_temperature",
+        "precipitation",
+        "weather_code",
+        "wind_speed_10m"
+      ].join(","),
+      daily: [
+        "weather_code",
+        "temperature_2m_max",
+        "temperature_2m_min",
+        "precipitation_probability_max"
+      ].join(","),
+      forecast_days: "3",
+      timezone: "auto"
+    });
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error("Impossible de récupérer la météo.");
+    }
+
+    const data = await response.json();
+    const current = data.current;
+    const daily = data.daily;
+
+    return `
+INFORMATIONS MÉTÉOROLOGIQUES ACTUELLES :
+Température : ${current.temperature_2m} °C.
+Ressenti : ${current.apparent_temperature} °C.
+Conditions : ${describeWeather(current.weather_code)}.
+Humidité : ${current.relative_humidity_2m} %.
+Vent : ${current.wind_speed_10m} km/h.
+Précipitations : ${current.precipitation} mm.
+
+PRÉVISIONS :
+${daily.time.map((date, index) =>
+  `${date} : ${describeWeather(daily.weather_code[index])},
+minimum ${daily.temperature_2m_min[index]} °C,
+maximum ${daily.temperature_2m_max[index]} °C,
+probabilité de pluie ${daily.precipitation_probability_max[index]} %.`
+).join("\n")}
+
+Utilise ces données pour répondre clairement.
+Ne prétends pas connaître une donnée absente.
+    `.trim();
+
+  } catch (error) {
+    console.error("Météo :", error);
+
+    return `
+La météo n'a pas pu être récupérée.
+Explique à l'utilisateur qu'il doit autoriser
+la localisation et vérifier sa connexion Internet.
+    `.trim();
+  }
+}
+
+/* =========================================
+   PROMPT SOPHIA
+========================================= */
+
+function getSystemPrompt(weatherContext = "") {
+  return `
+Tu es SOPHIA AI, une assistante intelligente, naturelle,
+utile, respectueuse et multilingue.
+
+IDENTITÉ :
+- Ton nom est SOPHIA.
+- Tu es une intelligence artificielle.
+- Tu communiques naturellement.
+- Tu aides dans les études, les sciences,
+  la technologie et la vie quotidienne.
+
+LANGUE :
+Réponds en ${getLanguageName(settings.language)}.
+Adapte-toi si l'utilisateur demande une autre langue.
+
+COMPORTEMENT :
+- Donne des réponses claires et précises.
+- Explique les sujets difficiles simplement.
+- Ne répète pas inutilement les questions.
+- Ne prétends jamais avoir effectué une action
+  que tu n'as pas réellement effectuée.
+- Si tu ne connais pas une information,
+  dis-le honnêtement.
+- N'invente pas de sources ni de faits.
+- N'utilise pas excessivement les emojis.
+- Ne lis pas à voix haute les symboles Markdown.
+- N'annonce pas les titres avec des caractères spéciaux.
+
+MÉTÉO :
+${weatherContext || "Aucune donnée météo supplémentaire."}
+
+IMPORTANT :
+Tu n'as pas automatiquement accès à Internet,
+aux fichiers du téléphone ou à ses applications.
+Ne prétends pas pouvoir les contrôler.
+  `.trim();
+}
+
+/* =========================================
+   APPEL DE L'IA
+========================================= */
+
+async function askSophia(weatherContext = "") {
   const chat = getCurrentChat();
 
   if (!chat) {
-    showToast("Crée une conversation avant de commencer.");
-    return;
+    throw new Error("Aucune conversation active.");
   }
 
   const messages = [
     {
       role: "system",
-      content: getSystemPrompt()
+      content: getSystemPrompt(weatherContext)
     },
     ...chat.messages.slice(-30).map(message => ({
       role: message.role,
@@ -577,7 +568,9 @@ async function askSophia() {
   });
 
   if (!response.ok) {
-    throw new Error(`Erreur serveur : ${response.status}`);
+    throw new Error(
+      `Erreur du serveur : ${response.status}`
+    );
   }
 
   const data = await response.json();
@@ -586,150 +579,302 @@ async function askSophia() {
     data.reply ||
     data.response ||
     data.message ||
-    data.choices?.[0]?.message?.content ||
-    data.result?.response ||
-    data.result?.reply;
+    data.choices?.[0]?.message?.content;
 
-  if (typeof reply !== "string" || !reply.trim()) {
-    throw new Error("SOPHIA n'a pas reçu de réponse valide.");
+  if (!reply || typeof reply !== "string") {
+    throw new Error("La réponse de SOPHIA est vide.");
   }
 
   return reply.trim();
 }
 
-/* =====================================
-   SEND MESSAGE
-===================================== */
+/* =========================================
+   ENVOI DES MESSAGES
+========================================= */
 
-async function sendMessage(text = null) {
-  if (isSending) return;
+async function sendMessage(text) {
+  const content = String(text || "").trim();
 
-  const content = (
-    text !== null
-      ? text
-      : el.messageInput?.value || ""
-  ).trim();
+  if (!content || isWaiting) return;
 
-  if (!content && !selectedImage) return;
-
-  if (!getCurrentChat()) {
-    createChat();
-  }
+  if (!currentChatId) createChat();
 
   const chat = getCurrentChat();
+
   if (!chat) return;
-
-  let userContent = content;
-
-  if (selectedImage) {
-    userContent += content
-      ? "\n[Une image a été jointe à ce message.]"
-      : "[Une image a été jointe.]";
-  }
 
   chat.messages.push({
     role: "user",
-    content: userContent
+    content,
+    timestamp: Date.now()
   });
+
+  chat.updatedAt = Date.now();
 
   updateChatTitle(chat);
   saveChats();
-  renderMessages();
   renderHistory();
+
+  addMessageToDOM("user", content);
 
   if (el.messageInput) {
     el.messageInput.value = "";
-    resizeInput();
+    el.messageInput.style.height = "auto";
   }
 
   clearSelectedImage();
 
-  isSending = true;
-
-  if (el.sendButton) {
-    el.sendButton.disabled = true;
-  }
-
-  setThinking(true);
+  isWaiting = true;
+  showTyping(true);
 
   try {
-    const reply = await askSophia();
+    let weatherContext = "";
+
+    if (isWeatherQuestion(content)) {
+      weatherContext = await getWeatherContext();
+    }
+
+    const reply = await askSophia(weatherContext);
 
     chat.messages.push({
       role: "assistant",
-      content: reply
+      content: reply,
+      timestamp: Date.now()
     });
 
-    saveChats();
-    renderMessages();
-    renderHistory();
+    chat.updatedAt = Date.now();
 
-    speak(reply);
+    saveChats();
+
+    addMessageToDOM("assistant", reply);
+
+    if (settings.speech) {
+      speak(reply);
+    }
 
   } catch (error) {
-    console.error("Erreur SOPHIA :", error);
+    console.error(error);
 
     const errorMessage =
-      "Je rencontre actuellement un problème de connexion. Vérifie ta connexion Internet ou réessaie dans quelques instants.";
+      "Je rencontre un problème de connexion. Vérifie Internet et réessaie.";
 
-    chat.messages.push({
-      role: "assistant",
-      content: errorMessage
-    });
+    addMessageToDOM("assistant", errorMessage);
 
-    saveChats();
-    renderMessages();
+    showToast(error.message || "Erreur de connexion.");
 
-    showToast("Impossible de contacter SOPHIA.");
   } finally {
-    isSending = false;
-
-    if (el.sendButton) {
-      el.sendButton.disabled = false;
-    }
-
-    setThinking(false);
-
-    if (el.messageInput) {
-      el.messageInput.focus();
-    }
+    isWaiting = false;
+    showTyping(false);
+    el.messageInput?.focus();
   }
 }
 
-/* =====================================
-   IMAGE PREVIEW
-===================================== */
+/* =========================================
+   VOIX DE SOPHIA
+========================================= */
 
-function showImagePreview(file) {
-  if (!file || !file.type.startsWith("image/")) {
-    showToast("Sélectionne une image valide.");
+function getAvailableVoices() {
+  return window.speechSynthesis
+    ? speechSynthesis.getVoices()
+    : [];
+}
+
+function loadVoices() {
+  if (!el.voiceSelect) return;
+
+  const voices = getAvailableVoices();
+
+  el.voiceSelect.innerHTML = "";
+
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "";
+  defaultOption.textContent = "Voix automatique";
+
+  el.voiceSelect.appendChild(defaultOption);
+
+  voices.forEach(voice => {
+    const option = document.createElement("option");
+
+    option.value = voice.name;
+    option.textContent = `${voice.name} (${voice.lang})`;
+
+    el.voiceSelect.appendChild(option);
+  });
+
+  el.voiceSelect.value = settings.voice || "";
+}
+
+function speak(text) {
+  if (!window.speechSynthesis || !settings.speech) return;
+
+  speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(
+    cleanText(text)
+  );
+
+  const voices = getAvailableVoices();
+
+  const selectedVoice = voices.find(
+    voice => voice.name === settings.voice
+  );
+
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  } else {
+    utterance.lang =
+      settings.language === "ht"
+        ? "fr-HT"
+        : settings.language === "en"
+          ? "en-US"
+          : settings.language === "es"
+            ? "es-ES"
+            : "fr-FR";
+  }
+
+  utterance.rate = Number(settings.voiceRate) || 1;
+
+  utterance.onstart = () => {
+    document.body.classList.add("sophia-speaking");
+  };
+
+  utterance.onend = () => {
+    document.body.classList.remove("sophia-speaking");
+  };
+
+  utterance.onerror = () => {
+    document.body.classList.remove("sophia-speaking");
+  };
+
+  speechSynthesis.speak(utterance);
+}
+
+/* =========================================
+   RECONNAISSANCE VOCALE
+========================================= */
+
+function initializeRecognition() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    if (el.voiceButton) {
+      el.voiceButton.disabled = true;
+      el.voiceButton.title = "Reconnaissance vocale non disponible";
+    }
+
     return;
   }
 
-  if (selectedImage?.url) {
-    URL.revokeObjectURL(selectedImage.url);
-  }
+  recognition = new SpeechRecognition();
 
-  selectedImage = {
-    file,
-    url: URL.createObjectURL(file)
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.lang =
+    settings.language === "en"
+      ? "en-US"
+      : settings.language === "ht"
+        ? "fr-FR"
+        : settings.language === "es"
+          ? "es-ES"
+          : "fr-FR";
+
+  recognition.onstart = () => {
+    isListening = true;
+    el.voiceStatus?.classList.add("active");
+
+    if (el.voiceStatusText) {
+      el.voiceStatusText.textContent = "Je vous écoute...";
+    }
   };
 
-  if (el.previewImage) {
-    el.previewImage.src = selectedImage.url;
+  recognition.onresult = event => {
+    const transcript =
+      event.results[0][0].transcript;
+
+    if (el.messageInput) {
+      el.messageInput.value = transcript;
+      el.messageInput.focus();
+    }
+  };
+
+  recognition.onerror = event => {
+    console.error("Reconnaissance vocale :", event.error);
+    showToast("La reconnaissance vocale a échoué.");
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    el.voiceStatus?.classList.remove("active");
+
+    if (el.voiceStatusText) {
+      el.voiceStatusText.textContent = "";
+    }
+  };
+}
+
+function toggleRecognition() {
+  if (!recognition) {
+    showToast("Microphone non disponible.");
+    return;
   }
 
-  if (el.imagePreview) {
-    el.imagePreview.hidden = false;
+  if (isListening) {
+    recognition.stop();
+  } else {
+    recognition.lang =
+      settings.language === "en"
+        ? "en-US"
+        : settings.language === "ht"
+          ? "fr-FR"
+          : settings.language === "es"
+            ? "es-ES"
+            : "fr-FR";
+
+    recognition.start();
   }
 }
 
-function clearSelectedImage() {
-  if (selectedImage?.url) {
-    URL.revokeObjectURL(selectedImage.url);
+/* =========================================
+   IMAGES — APERÇU LOCAL
+========================================= */
+
+function previewImage(file) {
+  if (!file) return;
+
+  if (!file.type.startsWith("image/")) {
+    showToast("Choisis un fichier image.");
+    return;
   }
 
+  selectedImage = file;
+
+  const reader = new FileReader();
+
+  reader.onload = () => {
+    if (el.previewImage) {
+      el.previewImage.src = reader.result;
+    }
+
+    if (el.imagePreview) {
+      el.imagePreview.hidden = false;
+    }
+  };
+
+  reader.readAsDataURL(file);
+
+  showToast(
+    "Image sélectionnée. L'analyse d'image doit encore être ajoutée au Worker."
+  );
+}
+
+function clearSelectedImage() {
   selectedImage = null;
+
+  if (el.fileInput) el.fileInput.value = "";
+  if (el.cameraInput) el.cameraInput.value = "";
 
   if (el.previewImage) {
     el.previewImage.removeAttribute("src");
@@ -738,43 +883,15 @@ function clearSelectedImage() {
   if (el.imagePreview) {
     el.imagePreview.hidden = true;
   }
-
-  if (el.fileInput) el.fileInput.value = "";
-  if (el.cameraInput) el.cameraInput.value = "";
 }
 
-/* =====================================
-   INPUT SIZE
-===================================== */
-
-function resizeInput() {
-  if (!el.messageInput) return;
-
-  el.messageInput.style.height = "auto";
-
-  el.messageInput.style.height =
-    Math.min(el.messageInput.scrollHeight, 150) + "px";
-}
-
-/* =====================================
-   SETTINGS
-===================================== */
+/* =========================================
+   PARAMÈTRES
+========================================= */
 
 function applySettings() {
-  document.body.classList.toggle(
-    "light",
-    settings.theme === "light"
-  );
-
-  document.body.classList.remove(
-    "font-small",
-    "font-medium",
-    "font-large"
-  );
-
-  document.body.classList.add(
-    `font-${settings.fontSize}`
-  );
+  document.body.dataset.theme = settings.theme;
+  document.body.dataset.fontSize = settings.fontSize;
 
   if (el.themeSelect) {
     el.themeSelect.value = settings.theme;
@@ -800,9 +917,7 @@ function applySettings() {
     el.enterToSend.checked = settings.enterToSend;
   }
 
-  if (el.voiceSelect) {
-    el.voiceSelect.value = settings.voice;
-  }
+  loadVoices();
 }
 
 function readSettings() {
@@ -810,129 +925,146 @@ function readSettings() {
   settings.fontSize = el.fontSizeSelect?.value || "medium";
   settings.language = el.languageSelect?.value || "fr";
   settings.voice = el.voiceSelect?.value || "";
+  settings.voiceRate = Number(el.voiceRate?.value || 1);
+  settings.speech = el.speechToggle?.checked ?? true;
+  settings.enterToSend = el.enterToSend?.checked ?? true;
 
-  settings.voiceRate = Number(
-    el.voiceRate?.value || 1
-  );
-
-  settings.speech = el.speechToggle
-    ? el.speechToggle.checked
-    : true;
-
-  settings.enterToSend = el.enterToSend
-    ? el.enterToSend.checked
-    : true;
-
-  saveSettingsData();
+  saveSettings();
   applySettings();
-  setupRecognition();
+
+  if (recognition) {
+    recognition.lang =
+      settings.language === "en"
+        ? "en-US"
+        : settings.language === "ht"
+          ? "fr-FR"
+          : settings.language === "es"
+            ? "es-ES"
+            : "fr-FR";
+  }
 
   showToast("Paramètres enregistrés.");
 }
 
+function resetSettings() {
+  if (!confirm("Réinitialiser les paramètres ?")) return;
+
+  settings = { ...DEFAULT_SETTINGS };
+
+  saveSettings();
+  applySettings();
+
+  showToast("Paramètres réinitialisés.");
+}
+
+function clearAllHistory() {
+  if (!confirm("Supprimer toutes les conversations ?")) return;
+
+  chats = [];
+  currentChatId = null;
+
+  saveChats();
+  createChat();
+
+  showToast("Historique supprimé.");
+}
+
+/* =========================================
+   MODALES
+========================================= */
+
 function openSettings() {
   if (el.settingsModal) {
-    el.settingsModal.classList.add("active");
+    el.settingsModal.hidden = false;
   }
+
+  applySettings();
 }
 
 function closeSettings() {
   if (el.settingsModal) {
-    el.settingsModal.classList.remove("active");
+    el.settingsModal.hidden = true;
   }
 }
 
-/* =====================================
-   SEARCH
-===================================== */
-
 function openSearch() {
-  if (!el.searchModal) return;
-
-  el.searchModal.classList.add("active");
-
-  if (el.searchInput) {
-    el.searchInput.value = "";
-    el.searchInput.focus();
+  if (el.searchModal) {
+    el.searchModal.hidden = false;
   }
 
-  renderSearchResults("");
+  el.searchInput?.focus();
 }
 
 function closeSearch() {
-  el.searchModal?.classList.remove("active");
+  if (el.searchModal) {
+    el.searchModal.hidden = true;
+  }
 }
 
-function renderSearchResults(query) {
+function searchHistory(query) {
   if (!el.searchResults) return;
 
   el.searchResults.innerHTML = "";
 
-  const term = query.toLowerCase().trim();
+  const q = query.toLowerCase().trim();
 
-  const results = chats.filter(chat => {
-    return (
-      chat.title.toLowerCase().includes(term) ||
-      chat.messages.some(message =>
-        message.content.toLowerCase().includes(term)
-      )
+  if (!q) return;
+
+  chats.forEach(chat => {
+    const matches = chat.messages.filter(message =>
+      message.content.toLowerCase().includes(q)
     );
-  });
 
-  if (!results.length) {
-    el.searchResults.textContent =
-      "Aucune conversation trouvée.";
-    return;
-  }
+    if (!matches.length) return;
 
-  results.forEach(chat => {
-    const button = document.createElement("button");
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = "search-result";
 
-    button.type = "button";
-    button.className = "history button";
-    button.textContent = chat.title;
+    const title = document.createElement("strong");
+    title.textContent = chat.title;
 
-    button.style.width = "100%";
-    button.style.padding = "12px";
-    button.style.marginTop = "7px";
-    button.style.textAlign = "left";
-    button.style.background = "#101e32";
-    button.style.border = "1px solid #182944";
-    button.style.borderRadius = "9px";
+    const preview = document.createElement("span");
+    preview.textContent = matches[0].content.slice(0, 100);
 
-    button.addEventListener("click", () => {
-      selectChat(chat.id);
+    item.append(title, preview);
+
+    item.addEventListener("click", () => {
+      currentChatId = chat.id;
+
+      renderMessages();
+      renderHistory();
+
       closeSearch();
+      closeSidebar();
     });
 
-    el.searchResults.appendChild(button);
+    el.searchResults.appendChild(item);
   });
 }
 
-/* =====================================
-   MOBILE SIDEBAR
-===================================== */
+/* =========================================
+   BARRE LATÉRALE
+========================================= */
 
-function closeSidebarMobile() {
+function openSidebar() {
+  el.sidebar?.classList.add("open");
+}
+
+function closeSidebar() {
   el.sidebar?.classList.remove("open");
 }
 
-function toggleSidebar() {
-  el.sidebar?.classList.toggle("open");
-}
+/* =========================================
+   ÉVÉNEMENTS
+========================================= */
 
-/* =====================================
-   EVENT LISTENERS
-===================================== */
-
-function setupEvents() {
+function initializeEvents() {
 
   el.chatForm?.addEventListener("submit", event => {
     event.preventDefault();
-    sendMessage();
+    sendMessage(el.messageInput?.value);
   });
-
-  el.messageInput?.addEventListener("input", resizeInput);
 
   el.messageInput?.addEventListener("keydown", event => {
     if (
@@ -941,49 +1073,54 @@ function setupEvents() {
       settings.enterToSend
     ) {
       event.preventDefault();
-      sendMessage();
+      el.chatForm?.requestSubmit();
     }
+  });
+
+  el.messageInput?.addEventListener("input", () => {
+    el.messageInput.style.height = "auto";
+
+    el.messageInput.style.height =
+      Math.min(el.messageInput.scrollHeight, 180) + "px";
   });
 
   el.newChat?.addEventListener("click", createChat);
 
-  el.menuButton?.addEventListener("click", toggleSidebar);
-  el.closeSidebar?.addEventListener("click", closeSidebarMobile);
+  el.menuButton?.addEventListener("click", openSidebar);
+  el.closeSidebar?.addEventListener("click", closeSidebar);
 
   el.settingsButton?.addEventListener("click", openSettings);
   el.closeSettings?.addEventListener("click", closeSettings);
 
-  el.saveSettings?.addEventListener("click", readSettings);
-
-  el.resetSettings?.addEventListener("click", () => {
-    settings = { ...DEFAULT_SETTINGS };
-    saveSettingsData();
-    applySettings();
-    setupRecognition();
-    showToast("Paramètres réinitialisés.");
+  el.saveSettings?.addEventListener("click", () => {
+    readSettings();
+    closeSettings();
   });
 
-  el.deleteHistory?.addEventListener("click", () => {
-    const confirmed = confirm(
-      "Voulez-vous vraiment supprimer toutes les conversations ?"
-    );
-
-    if (!confirmed) return;
-
-    chats = [];
-    currentChatId = null;
-
-    saveChats();
-    createChat();
-
-    showToast("Historique supprimé.");
-  });
+  el.resetSettings?.addEventListener("click", resetSettings);
+  el.deleteHistory?.addEventListener("click", clearAllHistory);
 
   el.searchChats?.addEventListener("click", openSearch);
   el.closeSearch?.addEventListener("click", closeSearch);
 
   el.searchInput?.addEventListener("input", event => {
-    renderSearchResults(event.target.value);
+    searchHistory(event.target.value);
+  });
+
+  el.voiceButton?.addEventListener("click", toggleRecognition);
+
+  el.soundButton?.addEventListener("click", () => {
+    if (speechSynthesis.speaking) {
+      speechSynthesis.cancel();
+      document.body.classList.remove("sophia-speaking");
+    } else {
+      const chat = getCurrentChat();
+      const lastReply = chat?.messages
+        .filter(message => message.role === "assistant")
+        .at(-1);
+
+      if (lastReply) speak(lastReply.content);
+    }
   });
 
   el.galleryButton?.addEventListener("click", () => {
@@ -995,109 +1132,45 @@ function setupEvents() {
   });
 
   el.fileInput?.addEventListener("change", event => {
-    showImagePreview(event.target.files[0]);
+    previewImage(event.target.files[0]);
   });
 
   el.cameraInput?.addEventListener("change", event => {
-    showImagePreview(event.target.files[0]);
+    previewImage(event.target.files[0]);
   });
 
   el.removeImage?.addEventListener("click", clearSelectedImage);
 
-  el.voiceButton?.addEventListener("click", toggleListening);
+  el.suggestionButtons = document.querySelectorAll(".suggestion");
 
-  el.soundButton?.addEventListener("click", () => {
-    if (speechSynthesis.speaking) {
-      stopSpeaking();
-      return;
-    }
-
-    settings.speech = !settings.speech;
-    saveSettingsData();
-
-    if (el.speechToggle) {
-      el.speechToggle.checked = settings.speech;
-    }
-
-    showToast(
-      settings.speech
-        ? "Voix activée."
-        : "Voix désactivée."
-    );
-  });
-
-  el.testVoice?.addEventListener("click", () => {
-    speak("Bonjour, je suis SOPHIA. Ma voix est prête.");
-  });
-
-  document.querySelectorAll(".suggestion").forEach(button => {
+  el.suggestionButtons.forEach(button => {
     button.addEventListener("click", () => {
       const prompt = button.dataset.prompt;
 
-      if (prompt) {
-        sendMessage(prompt);
-      }
+      if (prompt) sendMessage(prompt);
     });
-  });
-
-  el.settingsModal?.addEventListener("click", event => {
-    if (event.target === el.settingsModal) {
-      closeSettings();
-    }
-  });
-
-  el.searchModal?.addEventListener("click", event => {
-    if (event.target === el.searchModal) {
-      closeSearch();
-    }
   });
 
   document.addEventListener("keydown", event => {
     if (event.key === "Escape") {
+      closeSidebar();
       closeSettings();
       closeSearch();
-      closeSidebarMobile();
     }
   });
 }
 
-/* =====================================
-   INITIALIZATION
-===================================== */
+/* =========================================
+   INITIALISATION
+========================================= */
 
-function initialize() {
-  const requiredElements = [
-    "chatForm",
-    "messageInput",
-    "messages",
-    "history"
-  ];
-
-  const missing = requiredElements.filter(
-    id => !$(id)
-  );
-
-  if (missing.length) {
-    console.error(
-      "Éléments HTML manquants :",
-      missing
-    );
-
-    showToast("Erreur de page : vérifie index.html.");
-    return;
-  }
-
+function initializeSophia() {
+  loadData();
   applySettings();
-  setupEvents();
-  setupRecognition();
+  initializeRecognition();
+  initializeEvents();
 
-  if ("speechSynthesis" in window) {
-    loadVoices();
-
-    speechSynthesis.onvoiceschanged = loadVoices;
-  }
-
-  if (!chats.length) {
+  if (chats.length === 0) {
     createChat();
   } else {
     currentChatId = chats[0].id;
@@ -1105,14 +1178,11 @@ function initialize() {
     renderMessages();
   }
 
-  setThinking(false);
-  setSpeaking(false);
+  if (window.speechSynthesis) {
+    speechSynthesis.onvoiceschanged = loadVoices;
+  }
 
-  console.log("SOPHIA AI est prête.");
+  console.log("SOPHIA AI est initialisée.");
 }
 
-if (document.readyState === "loading") {
-  document.addEventListener("DOMContentLoaded", initialize);
-} else {
-  initialize();
-}
+document.addEventListener("DOMContentLoaded", initializeSophia);
